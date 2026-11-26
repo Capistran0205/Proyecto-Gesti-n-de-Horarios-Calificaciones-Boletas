@@ -61,7 +61,9 @@ Las clases deben coincidir con las horas de la materia y con la plaza del docent
 - `StoreClaseRequest`: `id_materia`, `id_docente`, `id_salon` con `exists`; `dia_semana` 1–5; `bloque` 1–7.
 
 ## Capa Vista — solicitar interfaces
-Pide mockups de: listado de grupos con estado del horario, cuadrícula de captura del grupo (cómo se elige materia/docente/aula en cada celda: modal, panel lateral o selects en línea), y horario del docente visto por el administrador. Las cuadrículas usan la tabla de `config/horario.php` e incluyen los dos descansos como filas fijas.
+Pide mockups de: listado de grupos con estado del horario, cuadrícula de captura del grupo y horario del docente visto por el administrador. Las cuadrículas usan la tabla de `config/horario.php` e incluyen los dos descansos como filas fijas.
+
+**Captura de una celda: panel lateral.** Al elegir una celda de la cuadrícula se abre un panel lateral con materia, docente y aula (el docente se filtra con el endpoint de apoyo). En él se muestran los errores y avisos de validación y, si la celda ya tiene clase, la opción de vaciarla.
 
 ## Criterios de aceptación
 - El administrador arma el horario de un grupo celda por celda.
@@ -71,7 +73,12 @@ Pide mockups de: listado de grupos con estado del horario, cuadrícula de captur
 
 ## Decisiones tomadas
 - Las clases de una materia en el grupo deben coincidir con `horas_semana`, y el total del docente con `horas_plaza`; si no coinciden, se muestra el aviso correspondiente.
+- La celda se captura en un **panel lateral** (no modal ni selects en línea).
+- Las materias de aula especial **no** se restringen a aulas especiales (por ahora no importa).
+- **No** se copia el horario de un grupo a otro del mismo semestre (por ahora no es necesario).
+- Los horarios del docente y del alumno solo se consultan del periodo escolar vigente (Planes 08 y 10).
+- En el horario del alumno cada celda muestra clave de la materia, nombre completo del docente, edificio y salón (Plan 10).
+- **Una materia que ya está en un horario no se puede modificar directamente** (Plan 03): hay que quitarla del horario y volver a asignarla.
 
 ## Preguntas abiertas (resolver en Fase 0)
-1. ¿Las materias de aula especial deben ir solo en aulas tipo 2? (El esquema no relaciona materia con tipo de aula.)
-2. ¿Se requiere copiar el horario de un grupo a otro del mismo semestre?
+Ninguna por ahora.

@@ -1,9 +1,10 @@
 {{-- Campos del alta y la edición de grupos. Variables: $modo ('crear' | 'editar'), $especialidades, $letras y
      - en el alta: $periodos, $periodoVigente, $idPeriodoSugerido y $capacidad;
-     - al editar: $grupo (con periodo y alumnos_count) y $tieneAlumnos.
+     - al editar: $grupo (con periodo y alumnos_count), $tieneAlumnos y $tieneClases (clases en su horario).
      El formulario que lo incluye declara el x-data con: semestre, letra, especialidad y requiereEspecialidad(). --}}
 @php
-    $bloqueado = $modo === 'editar' && $tieneAlumnos; // con alumnos inscritos, semestre y especialidad no cambian
+    // con alumnos inscritos o con clases en su horario, semestre y especialidad no cambian
+    $bloqueado = $modo === 'editar' && ($tieneAlumnos || ($tieneClases ?? false));
 @endphp
 
 <div class="campo-grupo">
@@ -25,7 +26,7 @@
 <div class="fila">
     <div class="campo-grupo">
         <label class="etiqueta" for="semestre">Semestre *</label>
-        {{-- Deshabilitado no se envía: con alumnos inscritos el servidor conserva el semestre guardado --}}
+        {{-- Deshabilitado no se envía: con alumnos o clases el servidor conserva el semestre guardado --}}
         <select class="entrada @error('semestre') invalido @enderror" id="semestre" name="semestre" x-model="semestre"
                 @change="if (!requiereEspecialidad()) especialidad = ''" @disabled($bloqueado)>
             <option value="">Del 1 al 6</option>

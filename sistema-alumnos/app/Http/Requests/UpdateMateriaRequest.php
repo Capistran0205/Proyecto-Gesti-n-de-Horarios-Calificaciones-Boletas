@@ -24,7 +24,19 @@ class UpdateMateriaRequest extends FormRequest
 
     public function withValidator(Validator $validador): void
     {
-        $this->validarMateria($validador, $this->route('materia')->id);
+        $materia = $this->route('materia');
+
+        // Una materia que ya está en un horario no se modifica: hay que quitarla del horario y volver a asignarla
+        if ($materia->estaEnHorario()) {
+            $validador->after(fn (Validator $v) => $v->errors()->add(
+                'materia',
+                'La materia ya está en un horario: quítala del horario antes de modificarla.'
+            ));
+
+            return;
+        }
+
+        $this->validarMateria($validador, $materia->id);
     }
 
     public function messages(): array

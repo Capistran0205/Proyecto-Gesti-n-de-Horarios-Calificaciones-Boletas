@@ -28,6 +28,9 @@
     @if ($tieneAlumnos)
         <div class="nota-vacia">Tiene alumnos inscritos: el semestre y la especialidad no se pueden cambiar. Para cambiarlos, primero quita a los alumnos del grupo.</div>
     @endif
+    @if ($tieneClases)
+        <div class="nota-vacia">Tiene clases en su horario: el semestre y la especialidad no se pueden cambiar. Para cambiarlos, primero vacía su horario.</div>
+    @endif
 
     <div class="meta">
         Registrado: {{ $grupo->fecha_registro->format('d/m/Y H:i') }}<br>

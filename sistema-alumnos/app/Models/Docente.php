@@ -58,7 +58,11 @@ class Docente extends Model
         return $this->belongsToMany(Materia::class, 'docente_materia', 'id_docente', 'id_materia');
     }
 
-    // La relación clases() se agrega en el módulo de horarios, cuando exista DetalleHorarioGrupo
+    // Clases del docente en todos los grupos (usa ->delPeriodo($id) para limitarlas a un periodo)
+    public function clases(): HasMany
+    {
+        return $this->hasMany(DetalleHorarioGrupo::class, 'id_docente', 'id_docente');
+    }
 
     public function esTiempoCompleto(): bool
     {

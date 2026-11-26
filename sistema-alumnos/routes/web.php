@@ -1,10 +1,13 @@
 <?php
 
 use App\Http\Controllers\Admin\AlumnoController;
+use App\Http\Controllers\Admin\ClaseHorarioController;
 use App\Http\Controllers\Admin\DisponibilidadDocenteController;
 use App\Http\Controllers\Admin\DocenteController;
 use App\Http\Controllers\Admin\GrupoAlumnoController;
 use App\Http\Controllers\Admin\GrupoController;
+use App\Http\Controllers\Admin\HorarioDocenteController;
+use App\Http\Controllers\Admin\HorarioGrupoController;
 use App\Http\Controllers\Admin\MateriaController;
 use App\Http\Controllers\Admin\PeriodoEscolarController;
 use App\Http\Controllers\Admin\SalonController;
@@ -131,6 +134,23 @@ Route::middleware('auth')->group(function () {
                     Route::get('{grupo}/alumnos/asignar', 'create')->whereNumber('grupo')->name('alumnos.create');
                     Route::post('{grupo}/alumnos', 'store')->whereNumber('grupo')->name('alumnos.store');
                     Route::delete('{grupo}/alumnos/{alumno}', 'destroy')->whereNumber(['grupo', 'alumno'])->name('alumnos.destroy');
+                });
+            });
+
+            // Módulo 7: horarios de los grupos (HU-07 y HU-08) y horario del docente
+            Route::prefix('horarios')->name('horarios.')->group(function () {
+                Route::get('/', [HorarioGrupoController::class, 'index'])->name('index');
+                // Rutas fijas antes de {grupo}
+                Route::get('docentes-disponibles', [HorarioDocenteController::class, 'disponibles'])->name('docentes-disponibles');
+                Route::get('docentes', [HorarioDocenteController::class, 'index'])->name('docentes.index');
+                Route::get('docentes/{docente}', [HorarioDocenteController::class, 'show'])->whereNumber('docente')->name('docentes.show');
+
+                Route::get('{grupo}', [HorarioGrupoController::class, 'edit'])->whereNumber('grupo')->name('edit');
+                Route::get('{grupo}/alumno', [HorarioGrupoController::class, 'alumno'])->whereNumber('grupo')->name('alumno');
+                Route::controller(ClaseHorarioController::class)->group(function () {
+                    Route::post('{grupo}/clases', 'store')->whereNumber('grupo')->name('clases.store');
+                    Route::put('{grupo}/clases/{clase}', 'update')->whereNumber(['grupo', 'clase'])->name('clases.update');
+                    Route::delete('{grupo}/clases/{clase}', 'destroy')->whereNumber(['grupo', 'clase'])->name('clases.destroy');
                 });
             });
 

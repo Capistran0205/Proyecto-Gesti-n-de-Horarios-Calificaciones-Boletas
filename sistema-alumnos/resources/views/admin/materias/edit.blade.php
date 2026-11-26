@@ -14,7 +14,14 @@
     @method('PUT')
     <h1>Modificar materia</h1>
 
-    @include('admin.materias._form')
+    {{-- Ya está en un horario: no se puede modificar (el servidor también lo impide) --}}
+    <fieldset class="campos-bloqueados" @disabled($enHorario)>
+        @include('admin.materias._form')
+    </fieldset>
+
+    @if ($enHorario)
+        <div class="nota-vacia">Ya está en un horario: no se puede modificar. Para cambiarla, primero quítala del horario y vuelve a asignarla.</div>
+    @endif
 
     <div class="meta">
         Registrado: {{ $materia->fecha_registro->format('d/m/Y H:i') }}<br>
@@ -23,7 +30,7 @@
 
     <div class="formulario-acciones">
         <a href="{{ route('admin.materias.index') }}" class="btn btn-borde">Cancelar</a>
-        <button type="submit" class="btn btn-primario">Guardar cambios</button>
+        <button type="submit" class="btn btn-primario" @disabled($enHorario)>Guardar cambios</button>
     </div>
 </form>
 @endsection

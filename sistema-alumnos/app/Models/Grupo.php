@@ -6,11 +6,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Grupo = periodo + semestre + letra (único por periodo). Los de 5.º y 6.º llevan especialidad.
  * El administrador crea grupos con capacidad de 40; solo el SuperUsuario la modifica (HU-06).
- * La relación horario() se agrega en el módulo de horarios, cuando exista HorarioGrupo.
+ * Su horario (HU-07/HU-08) vive en HorarioGrupo; mientras tenga clases, el semestre y la especialidad no cambian.
  */
 class Grupo extends Model
 {
@@ -51,6 +52,23 @@ class Grupo extends Model
     public function alumnos(): BelongsToMany
     {
         return $this->belongsToMany(Alumno::class, 'detalle_grupo', 'id_grupo', 'id_alumno');
+    }
+
+    public function horario(): HasOne
+    {
+        return $this->hasOne(HorarioGrupo::class, 'id_grupo');
+    }
+
+    // ¿Tiene alguna clase en su horario? Con clases, el semestre y la especialidad del grupo no se pueden cambiar
+    public function tieneClases(): bool
+    {
+        return DetalleHorarioGrupo::delGrupo($this->id)->exists();
+    }
+
+    // El horario solo se arma o modifica en el periodo vigente o en uno futuro (mismo criterio que asignar alumnos)
+    public function permiteEditarHorario(): bool
+    {
+        return $this->permiteAsignarAlumnos();
     }
 
     public function scopeDelPeriodo(Builder $consulta, int $idPeriodo): Builder

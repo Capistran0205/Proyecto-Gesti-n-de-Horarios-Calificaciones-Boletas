@@ -15,6 +15,7 @@
             ['Gestión de Alumnos', 'Registrar, consultar, modificar y dar de baja alumnos.', route('admin.alumnos.index')],
             ['Gestión de Materias', 'Registrar, consultar, modificar y dar de baja materias.', route('admin.materias.index')],
             ['Gestión de Grupos', 'Registrar y consultar grupos, y asignar alumnos a cada uno.', route('admin.grupos.index')],
+            ['Gestión de Horarios', 'Armar el horario de cada grupo y consultar el horario de los docentes.', route('admin.horarios.index')],
         ],
         default => [],
     };

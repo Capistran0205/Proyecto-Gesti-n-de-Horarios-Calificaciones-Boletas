@@ -111,8 +111,9 @@ class GrupoController extends Controller
 
         return view('admin.grupos.edit', [
             'grupo' => $grupo,
-            // Con alumnos inscritos, el semestre y la especialidad no se pueden cambiar
+            // Con alumnos inscritos o con clases en su horario, el semestre y la especialidad no se pueden cambiar
             'tieneAlumnos' => $grupo->alumnos_count > 0,
+            'tieneClases' => $grupo->tieneClases(),
         ] + $this->catalogosParaFormulario());
     }
 

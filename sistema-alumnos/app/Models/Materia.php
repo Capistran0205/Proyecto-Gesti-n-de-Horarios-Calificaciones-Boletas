@@ -83,6 +83,12 @@ class Materia extends Model
         return $this->belongsToMany(Docente::class, 'docente_materia', 'id_materia', 'id_docente');
     }
 
+    // Una materia que ya está en algún horario no se puede modificar: hay que quitarla del horario y volver a asignarla
+    public function estaEnHorario(): bool
+    {
+        return DetalleHorarioGrupo::where('id_materia', $this->id)->exists();
+    }
+
     // Solo las materias que se pueden asignar a docentes y horarios (las de baja quedan fuera)
     public function scopeActivas(Builder $consulta): Builder
     {

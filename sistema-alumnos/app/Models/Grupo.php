@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Grupo = periodo + semestre + letra (único por periodo). Los de 5.º y 6.º llevan especialidad.
@@ -63,6 +65,16 @@ class Grupo extends Model
     public function tieneClases(): bool
     {
         return DetalleHorarioGrupo::delGrupo($this->id)->exists();
+    }
+
+    // Clases del grupo como las ve el alumno (con docente y aula), de la vista vw_horario_alumno, por día y bloque
+    public function clasesParaAlumno(): Collection
+    {
+        return DB::table('vw_horario_alumno')
+            ->where('id_grupo', $this->id)
+            ->orderBy('dia_semana')
+            ->orderBy('bloque')
+            ->get();
     }
 
     // El horario solo se arma o modifica en el periodo vigente o en uno futuro (mismo criterio que asignar alumnos)

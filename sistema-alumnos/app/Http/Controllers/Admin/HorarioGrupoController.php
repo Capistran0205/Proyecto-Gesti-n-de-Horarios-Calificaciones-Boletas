@@ -104,7 +104,7 @@ class HorarioGrupoController extends Controller
 
         return view('admin.horarios.alumno', [
             'grupo' => $grupo,
-            'cuadricula' => $this->cuadriculaDelGrupo($grupo),
+            'cuadricula' => DetalleHorarioGrupo::cuadriculaDe($grupo->clasesParaAlumno()),
             'resumen' => $this->validador->resumenHorasGrupoPlano($grupo),
         ]);
     }

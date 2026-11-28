@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Docente extends Model
@@ -62,6 +63,36 @@ class Docente extends Model
     public function clases(): HasMany
     {
         return $this->hasMany(DetalleHorarioGrupo::class, 'id_docente', 'id_docente');
+    }
+
+    // Clases del docente en un periodo, leídas de la vista vw_horario_docente (con materia, grupo y aula), por día y bloque
+    public function clasesDelPeriodo(int $idPeriodo): Collection
+    {
+        return DB::table('vw_horario_docente')
+            ->where('id_docente', $this->id_docente)
+            ->where('id_periodo', $idPeriodo)
+            ->orderBy('dia_semana')
+            ->orderBy('bloque')
+            ->get();
+    }
+
+    /**
+     * Por cada materia que imparte en el periodo: clave, nombre, grupos donde la da y horas totales (una por clase).
+     * Alimenta la lista "Materias que imparte" al final del horario.
+     */
+    public function horasPorMateria(int $idPeriodo): array
+    {
+        return $this->clasesDelPeriodo($idPeriodo)
+            ->groupBy('id_materia')
+            ->map(fn ($filas) => [
+                'clave' => $filas->first()->materia_clave,
+                'nombre' => $filas->first()->materia_nombre,
+                'grupos' => $filas->pluck('grupo_nombre')->unique()->sort()->values()->all(),
+                'horas' => $filas->count(),
+            ])
+            ->sortBy('clave')
+            ->values()
+            ->all();
     }
 
     public function esTiempoCompleto(): bool

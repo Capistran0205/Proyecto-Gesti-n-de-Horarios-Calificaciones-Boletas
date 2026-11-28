@@ -85,7 +85,7 @@
                                         @if ($clase)
                                             <div class="hor-celda estatica color-{{ $clase['id_materia'] % 6 }}" title="{{ $clase['materia_nombre'] }}">
                                                 <strong>{{ $clase['materia_clave'] }}</strong>
-                                                <span class="secundario">Grupo {{ $clase['grupo'] }}</span>
+                                                <span class="secundario">Grupo {{ $clase['grupo_nombre'] }}</span>
                                                 <span class="secundario" title="{{ $clase['salon_edificio'] }} · {{ $clase['salon_descripcion'] }}">{{ $clase['salon_edificio'] }} · {{ $clase['salon_descripcion'] }}</span>
                                             </div>
                                         @elseif ($noDisponible[$dia][$fila['numero']])

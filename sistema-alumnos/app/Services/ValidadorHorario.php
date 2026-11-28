@@ -144,7 +144,9 @@ class ValidadorHorario
                 ->keyBy('id');
 
             $conteoDelGrupo = ($conteos->get($grupo->id) ?? collect())->pluck('total', 'id_materia');
-            $materias = $porTipoDeGrupo[$clave]->union($usadas->only($conteoDelGrupo->keys()->all()))->sortBy('clave');
+            // filter() conserva las claves (id): only() las reindexa y union() repetiría las materias que ya corresponden al grupo
+            $usadasDelGrupo = $usadas->filter(fn ($materia) => $conteoDelGrupo->has($materia->id));
+            $materias = $porTipoDeGrupo[$clave]->union($usadasDelGrupo)->sortBy('clave');
 
             $filas = [];
             $faltan = 0;

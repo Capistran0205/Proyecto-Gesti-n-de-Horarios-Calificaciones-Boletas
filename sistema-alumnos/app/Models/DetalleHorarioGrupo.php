@@ -69,6 +69,18 @@ class DetalleHorarioGrupo extends Model
         return $filas;
     }
 
+    // Filas de las vistas de horario (vw_horario_docente / vw_horario_alumno) como cuadricula[dia][bloque] = fila (arreglo)
+    public static function cuadriculaDe(iterable $filas): array
+    {
+        $cuadricula = [];
+
+        foreach ($filas as $fila) {
+            $cuadricula[$fila->dia_semana][$fila->bloque] = (array) $fila;
+        }
+
+        return $cuadricula;
+    }
+
     // La clase como arreglo simple para las cuadrículas y las respuestas JSON (así la vista no consulta nada)
     public function comoCelda(): array
     {

@@ -40,23 +40,9 @@ class HorarioDocenteController extends Controller
         $perfil = $docente->docente;
         $periodo = PeriodoEscolar::vigente();
 
-        $clases = $periodo
-            ? $perfil->clases()->delPeriodo($periodo->id)->with(['materia', 'salon', 'horario.grupo'])->get()
-            : collect();
-
-        // cuadricula[dia][bloque] = clase; noDisponible[dia][bloque] = true fuera de la disponibilidad del docente
-        $cuadricula = [];
-        foreach ($clases as $clase) {
-            $cuadricula[$clase->dia_semana][$clase->bloque] = [
-                'id' => $clase->id,
-                'id_materia' => $clase->id_materia,
-                'materia_clave' => $clase->materia->clave,
-                'materia_nombre' => $clase->materia->nombre,
-                'grupo' => $clase->horario->grupo->nombre_grupo,
-                'salon_edificio' => $clase->salon->edificio,
-                'salon_descripcion' => $clase->salon->descripcion,
-            ];
-        }
+        // Clases y materias salen de la vista vw_horario_docente (ver Docente::clasesDelPeriodo)
+        $clases = $periodo ? $perfil->clasesDelPeriodo($periodo->id) : collect();
+        $cuadricula = DetalleHorarioGrupo::cuadriculaDe($clases);
 
         $noDisponible = [];
         foreach (array_keys(config('horario.dias')) as $dia) {
@@ -65,13 +51,7 @@ class HorarioDocenteController extends Controller
             }
         }
 
-        // Materias que imparte: grupos y horas totales de cada una
-        $materias = $clases->groupBy('id_materia')->map(fn ($filas) => [
-            'clave' => $filas->first()->materia->clave,
-            'nombre' => $filas->first()->materia->nombre,
-            'grupos' => $filas->map(fn ($clase) => $clase->horario->grupo->nombre_grupo)->unique()->sort()->values()->all(),
-            'horas' => $filas->count(),
-        ])->sortBy('clave')->values()->all();
+        $materias = $periodo ? $perfil->horasPorMateria($periodo->id) : [];
 
         return view('admin.horarios.docente', [
             'docente' => $docente,

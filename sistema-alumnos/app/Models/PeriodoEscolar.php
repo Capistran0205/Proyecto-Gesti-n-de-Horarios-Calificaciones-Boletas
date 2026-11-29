@@ -34,6 +34,14 @@ class PeriodoEscolar extends Model
         return "/^(?:{$meses}) [0-9]{4} - (?:{$meses}) [0-9]{4}$/";
     }
 
+    // Rango corto para encabezados: "Ago 2026 – Ene 2027"
+    public function getRangoCortoAttribute(): string
+    {
+        $corto = fn ($fecha) => mb_substr(self::MESES[$fecha->month - 1], 0, 3) . ' ' . $fecha->year;
+
+        return $corto($this->fecha_inicio) . ' – ' . $corto($this->fecha_fin);
+    }
+
     // El periodo vigente es el que contiene la fecha actual; si no hay, el de inicio más reciente
     public static function vigente(): ?self
     {

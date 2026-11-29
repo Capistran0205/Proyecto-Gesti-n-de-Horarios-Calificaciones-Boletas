@@ -1,15 +1,24 @@
 <?php
 
 use App\Http\Controllers\Admin\AlumnoController;
+use App\Http\Controllers\Admin\ClaseHorarioController;
 use App\Http\Controllers\Admin\DisponibilidadDocenteController;
 use App\Http\Controllers\Admin\DocenteController;
+use App\Http\Controllers\Admin\GrupoAlumnoController;
+use App\Http\Controllers\Admin\GrupoController;
+use App\Http\Controllers\Admin\HorarioDocenteController;
+use App\Http\Controllers\Admin\HorarioGrupoController;
 use App\Http\Controllers\Admin\MateriaController;
 use App\Http\Controllers\Admin\PeriodoEscolarController;
 use App\Http\Controllers\Admin\SalonController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController;
 use App\Http\Controllers\CambioContrasenaController;
+use App\Http\Controllers\Docente\CalificacionController;
+use App\Http\Controllers\Docente\MiHorarioController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\SuperUsuario\AdministradorController;
+use App\Http\Controllers\SuperUsuario\CapacidadGrupoController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/panel');
@@ -59,6 +68,17 @@ Route::middleware('auth')->group(function () {
                 Route::patch('{usuario}/reactivar', 'reactivar')->whereNumber('usuario')->name('reactivar');
             });
 
+        // HU-06: capacidad de los grupos (solo SuperUsuario)
+        Route::middleware('rol:0')
+            ->prefix('superusuario/grupos')
+            ->name('superusuario.grupos.')
+            ->controller(CapacidadGrupoController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('{grupo}/capacidad', 'edit')->whereNumber('grupo')->name('capacidad.edit');
+                Route::put('{grupo}/capacidad', 'update')->whereNumber('grupo')->name('capacidad.update');
+            });
+
         // Módulo 2: aulas y periodos escolares (solo Administrador)
         Route::middleware('rol:1')->prefix('admin')->name('admin.')->group(function () {
             Route::prefix('aulas')->name('aulas.')->controller(SalonController::class)->group(function () {
@@ -102,6 +122,41 @@ Route::middleware('auth')->group(function () {
                 Route::patch('{alumno}/reactivar', 'reactivar')->whereNumber('alumno')->name('reactivar');
             });
 
+            // Módulo 6: grupos (HU-06) y asignación de alumnos
+            Route::prefix('grupos')->name('grupos.')->group(function () {
+                Route::controller(GrupoController::class)->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('crear', 'create')->name('create'); // antes de {grupo}
+                    Route::post('/', 'store')->name('store');
+                    Route::get('{grupo}', 'show')->whereNumber('grupo')->name('show');
+                    Route::get('{grupo}/editar', 'edit')->whereNumber('grupo')->name('edit');
+                    Route::put('{grupo}', 'update')->whereNumber('grupo')->name('update');
+                });
+
+                Route::controller(GrupoAlumnoController::class)->group(function () {
+                    Route::get('{grupo}/alumnos/asignar', 'create')->whereNumber('grupo')->name('alumnos.create');
+                    Route::post('{grupo}/alumnos', 'store')->whereNumber('grupo')->name('alumnos.store');
+                    Route::delete('{grupo}/alumnos/{alumno}', 'destroy')->whereNumber(['grupo', 'alumno'])->name('alumnos.destroy');
+                });
+            });
+
+            // Módulo 7: horarios de los grupos (HU-07 y HU-08) y horario del docente
+            Route::prefix('horarios')->name('horarios.')->group(function () {
+                Route::get('/', [HorarioGrupoController::class, 'index'])->name('index');
+                // Rutas fijas antes de {grupo}
+                Route::get('docentes-disponibles', [HorarioDocenteController::class, 'disponibles'])->name('docentes-disponibles');
+                Route::get('docentes', [HorarioDocenteController::class, 'index'])->name('docentes.index');
+                Route::get('docentes/{docente}', [HorarioDocenteController::class, 'show'])->whereNumber('docente')->name('docentes.show');
+
+                Route::get('{grupo}', [HorarioGrupoController::class, 'edit'])->whereNumber('grupo')->name('edit');
+                Route::get('{grupo}/alumno', [HorarioGrupoController::class, 'alumno'])->whereNumber('grupo')->name('alumno');
+                Route::controller(ClaseHorarioController::class)->group(function () {
+                    Route::post('{grupo}/clases', 'store')->whereNumber('grupo')->name('clases.store');
+                    Route::put('{grupo}/clases/{clase}', 'update')->whereNumber(['grupo', 'clase'])->name('clases.update');
+                    Route::delete('{grupo}/clases/{clase}', 'destroy')->whereNumber(['grupo', 'clase'])->name('clases.destroy');
+                });
+            });
+
             // Módulo 4: docentes (HU-03) y su disponibilidad
             Route::prefix('docentes')->name('docentes.')->group(function () {
                 Route::controller(DocenteController::class)->group(function () {
@@ -121,6 +176,23 @@ Route::middleware('auth')->group(function () {
                     Route::put('{docente}/disponibilidad', 'update')->whereNumber('docente')->name('disponibilidad.update');
                 });
             });
+        });
+
+        // Módulo 8: consultas del docente (HU-09), solo lectura. Sus grupos y alumnos (HU-10) se integran con el Plan 09
+        Route::middleware('rol:2')->prefix('docente')->name('docente.')->group(function () {
+            Route::get('horario', [MiHorarioController::class, 'index'])->name('horario.index');
+
+            // Módulo 9: carga y edición de calificaciones por bloque (HU-11)
+            Route::prefix('calificaciones')->name('calificaciones.')->controller(CalificacionController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('{grupo}/{materia}/{bloque}', 'edit')->whereNumber(['grupo', 'materia'])->where('bloque', '[1-3]')->name('edit');
+                Route::put('{grupo}/{materia}/{bloque}', 'update')->whereNumber(['grupo', 'materia'])->where('bloque', '[1-3]')->name('update');
+            });
+        });
+
+        // Módulo 10: consultas del alumno (HU-12), solo lectura
+        Route::middleware('rol:3')->prefix('alumno')->name('alumno.')->group(function () {
+            Route::get('horario', [MiHorarioAlumnoController::class, 'index'])->name('horario.index');
         });
     });
 });

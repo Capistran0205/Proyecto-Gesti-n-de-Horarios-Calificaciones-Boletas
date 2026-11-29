@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -40,9 +42,6 @@ class Alumno extends Model
         ];
     }
 
-    // Las relaciones grupos() y calificaciones() se agregan en los módulos de grupos y calificaciones,
-    // cuando existan los modelos Grupo y CalificacionAlumno.
-
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_alumno');
@@ -51,6 +50,33 @@ class Alumno extends Model
     public function especialidad(): BelongsTo
     {
         return $this->belongsTo(Especialidad::class, 'id_especialidad');
+    }
+
+    public function calificaciones(): HasMany
+    {
+        return $this->hasMany(CalificacionAlumno::class, 'id_alumno', 'id_alumno');
+    }
+
+    /**
+     * Calificaciones capturadas del alumno en un periodo, agrupadas por materia:
+     * [id_materia => [1 => 8.1, 2 => 9.0, 3 => 7.5]]. Los bloques sin capturar no aparecen.
+     */
+    public function calificacionesDelPeriodo(int $idPeriodo): array
+    {
+        return $this->calificaciones()
+            ->where('id_periodo', $idPeriodo)
+            ->get(['id_materia', 'bloque', 'calificacion'])
+            ->groupBy('id_materia')
+            ->map(fn ($filas) => $filas->mapWithKeys(fn ($fila) => [(int) $fila->bloque => (float) $fila->calificacion])
+                ->sortKeys()
+                ->all())
+            ->all();
+    }
+
+    // Grupos del alumno a lo largo de los periodos (detalle_grupo)
+    public function grupos(): BelongsToMany
+    {
+        return $this->belongsToMany(Grupo::class, 'detalle_grupo', 'id_alumno', 'id_grupo');
     }
 
     // Grupos: se leen directo de las tablas grupo y detalle_grupo (el modelo Grupo llega con el módulo de grupos).
@@ -102,6 +128,14 @@ class Alumno extends Model
     public function grupoVigente(): ?object
     {
         return self::gruposVigentesDe([$this->id_alumno])->get($this->id_alumno);
+    }
+
+    // Grupo del periodo vigente como modelo, con especialidad y periodo cargados (para "Mi horario"); null si no tiene
+    public function grupoVigenteConDatos(): ?Grupo
+    {
+        $grupo = $this->grupoVigente();
+
+        return $grupo ? Grupo::with(['especialidad', 'periodo'])->find($grupo->id) : null;
     }
 
     // Lo saca del grupo del periodo vigente (borra solo esa asignación; periodos anteriores y calificaciones se conservan)

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class Docente extends Model
@@ -58,7 +59,103 @@ class Docente extends Model
         return $this->belongsToMany(Materia::class, 'docente_materia', 'id_docente', 'id_materia');
     }
 
-    // La relación clases() se agrega en el módulo de horarios, cuando exista DetalleHorarioGrupo
+    // Clases del docente en todos los grupos (usa ->delPeriodo($id) para limitarlas a un periodo)
+    public function clases(): HasMany
+    {
+        return $this->hasMany(DetalleHorarioGrupo::class, 'id_docente', 'id_docente');
+    }
+
+    // Clases del docente en un periodo, leídas de la vista vw_horario_docente (con materia, grupo y aula), por día y bloque
+    public function clasesDelPeriodo(int $idPeriodo): Collection
+    {
+        return DB::table('vw_horario_docente')
+            ->where('id_docente', $this->id_docente)
+            ->where('id_periodo', $idPeriodo)
+            ->orderBy('dia_semana')
+            ->orderBy('bloque')
+            ->get();
+    }
+
+    /**
+     * Por cada materia que imparte en el periodo: clave, nombre, grupos donde la da y horas totales (una por clase).
+     * Alimenta la lista "Materias que imparte" al final del horario.
+     */
+    public function horasPorMateria(int $idPeriodo): array
+    {
+        return $this->clasesDelPeriodo($idPeriodo)
+            ->groupBy('id_materia')
+            ->map(fn ($filas) => [
+                'clave' => $filas->first()->materia_clave,
+                'nombre' => $filas->first()->materia_nombre,
+                'grupos' => $filas->pluck('grupo_nombre')->unique()->sort()->values()->all(),
+                'horas' => $filas->count(),
+            ])
+            ->sortBy('clave')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Grupos donde imparte en el periodo (HU-10), por nombre: id, nombre ("3°A"), alumnos activos inscritos
+     * y las materias que da en cada uno (clave, nombre y horas a la semana).
+     */
+    public function gruposDelPeriodo(int $idPeriodo): array
+    {
+        $clases = $this->clasesDelPeriodo($idPeriodo);
+
+        if ($clases->isEmpty()) {
+            return [];
+        }
+
+        // Alumnos activos por grupo en una sola consulta
+        $alumnosPorGrupo = DB::table('detalle_grupo as d')
+            ->join('usuario as u', 'u.id', '=', 'd.id_alumno')
+            ->whereIn('d.id_grupo', $clases->pluck('id_grupo')->unique()->all())
+            ->where('u.estado', User::ESTADO_ACTIVO)
+            ->groupBy('d.id_grupo')
+            ->selectRaw('d.id_grupo, count(*) as total')
+            ->pluck('total', 'id_grupo');
+
+        return $clases->groupBy('id_grupo')
+            ->map(fn ($filas, $idGrupo) => [
+                'id' => (int) $idGrupo,
+                'nombre' => $filas->first()->grupo_nombre,
+                'alumnos' => (int) ($alumnosPorGrupo[$idGrupo] ?? 0),
+                'materias' => $filas->groupBy('id_materia')
+                    ->map(fn ($deLaMateria) => [
+                        'clave' => $deLaMateria->first()->materia_clave,
+                        'nombre' => $deLaMateria->first()->materia_nombre,
+                        'horas' => $deLaMateria->count(),
+                    ])
+                    ->sortBy('clave')
+                    ->values()
+                    ->all(),
+            ])
+            ->sortBy('nombre')
+            ->values()
+            ->all();
+    }
+
+    // ¿Tiene al menos una clase en ese grupo del periodo? Es la condición para que el docente vea el grupo y sus alumnos
+    public function imparteEnGrupo(int $idGrupo, int $idPeriodo): bool
+    {
+        return DB::table('vw_horario_docente')
+            ->where('id_docente', $this->id_docente)
+            ->where('id_periodo', $idPeriodo)
+            ->where('id_grupo', $idGrupo)
+            ->exists();
+    }
+
+    // ¿Imparte esa materia en ese grupo y periodo? Es la condición para capturar calificaciones (Plan 09)
+    public function imparte(int $idGrupo, int $idMateria, int $idPeriodo): bool
+    {
+        return DB::table('vw_horario_docente')
+            ->where('id_docente', $this->id_docente)
+            ->where('id_periodo', $idPeriodo)
+            ->where('id_grupo', $idGrupo)
+            ->where('id_materia', $idMateria)
+            ->exists();
+    }
 
     public function esTiempoCompleto(): bool
     {

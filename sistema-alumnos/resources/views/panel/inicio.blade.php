@@ -7,12 +7,22 @@
     $opciones = match ($usuario->rol) {
         0 => [
             ['Administradores', 'Registrar, consultar, modificar y dar de baja administradores.', route('superusuario.administradores.index')],
+            ['Capacidad de grupos', 'Consultar los grupos y ampliar o ajustar su capacidad máxima.', route('superusuario.grupos.index')],
             ['Restablecer contraseñas', 'Restablecer la contraseña de los demás usuarios del sistema.', null],
         ],
         1 => [
             ['Gestión de Docentes', 'Registrar, consultar, modificar y dar de baja docentes.', route('admin.docentes.index')],
             ['Gestión de Alumnos', 'Registrar, consultar, modificar y dar de baja alumnos.', route('admin.alumnos.index')],
             ['Gestión de Materias', 'Registrar, consultar, modificar y dar de baja materias.', route('admin.materias.index')],
+            ['Gestión de Grupos', 'Registrar y consultar grupos, y asignar alumnos a cada uno.', route('admin.grupos.index')],
+            ['Gestión de Horarios', 'Armar el horario de cada grupo y consultar el horario de los docentes.', route('admin.horarios.index')],
+        ],
+        2 => [
+            ['Mi horario', 'Consultar tus clases de la semana: materia, grupo y aula.', route('docente.horario.index')],
+            ['Calificaciones', 'Capturar y editar las calificaciones de tus grupos por bloque.', route('docente.calificaciones.index')],
+        ],
+        3 => [
+            ['Mi horario', 'Consultar el horario de tu grupo: materia, docente y aula de cada clase.', route('alumno.horario.index')],
         ],
         default => [],
     };

@@ -88,7 +88,11 @@ class MateriaController extends Controller
             return $this->materiaDeBaja();
         }
 
-        return view('admin.materias.edit', ['materia' => $materia] + $this->catalogosParaFormulario());
+        return view('admin.materias.edit', [
+            'materia' => $materia,
+            // Ya está en un horario: los campos se muestran bloqueados y no se puede guardar
+            'enHorario' => $materia->estaEnHorario(),
+        ] + $this->catalogosParaFormulario());
     }
 
     public function update(UpdateMateriaRequest $request, Materia $materia): RedirectResponse

@@ -110,6 +110,14 @@ class Alumno extends Model
         return self::gruposVigentesDe([$this->id_alumno])->get($this->id_alumno);
     }
 
+    // Grupo del periodo vigente como modelo, con especialidad y periodo cargados (para "Mi horario"); null si no tiene
+    public function grupoVigenteConDatos(): ?Grupo
+    {
+        $grupo = $this->grupoVigente();
+
+        return $grupo ? Grupo::with(['especialidad', 'periodo'])->find($grupo->id) : null;
+    }
+
     // Lo saca del grupo del periodo vigente (borra solo esa asignación; periodos anteriores y calificaciones se conservan)
     public function salirDelGrupoVigente(): int
     {

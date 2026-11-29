@@ -12,7 +12,9 @@ use App\Http\Controllers\Admin\MateriaController;
 use App\Http\Controllers\Admin\PeriodoEscolarController;
 use App\Http\Controllers\Admin\SalonController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController;
 use App\Http\Controllers\CambioContrasenaController;
+use App\Http\Controllers\Docente\MiHorarioController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\SuperUsuario\AdministradorController;
 use App\Http\Controllers\SuperUsuario\CapacidadGrupoController;
@@ -173,6 +175,16 @@ Route::middleware('auth')->group(function () {
                     Route::put('{docente}/disponibilidad', 'update')->whereNumber('docente')->name('disponibilidad.update');
                 });
             });
+        });
+
+        // Módulo 8: consultas del docente (HU-09), solo lectura. Sus grupos y alumnos (HU-10) se integran con el Plan 09
+        Route::middleware('rol:2')->prefix('docente')->name('docente.')->group(function () {
+            Route::get('horario', [MiHorarioController::class, 'index'])->name('horario.index');
+        });
+
+        // Módulo 10: consultas del alumno (HU-12), solo lectura
+        Route::middleware('rol:3')->prefix('alumno')->name('alumno.')->group(function () {
+            Route::get('horario', [MiHorarioAlumnoController::class, 'index'])->name('horario.index');
         });
     });
 });

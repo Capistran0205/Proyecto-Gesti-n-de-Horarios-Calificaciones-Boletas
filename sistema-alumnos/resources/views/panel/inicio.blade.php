@@ -17,6 +17,12 @@
             ['Gestión de Grupos', 'Registrar y consultar grupos, y asignar alumnos a cada uno.', route('admin.grupos.index')],
             ['Gestión de Horarios', 'Armar el horario de cada grupo y consultar el horario de los docentes.', route('admin.horarios.index')],
         ],
+        2 => [
+            ['Mi horario', 'Consultar tus clases de la semana: materia, grupo y aula.', route('docente.horario.index')],
+        ],
+        3 => [
+            ['Mi horario', 'Consultar el horario de tu grupo: materia, docente y aula de cada clase.', route('alumno.horario.index')],
+        ],
         default => [],
     };
 @endphp

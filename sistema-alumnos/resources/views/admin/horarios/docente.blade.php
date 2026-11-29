@@ -2,11 +2,6 @@
 
 @section('titulo', 'Horario del docente')
 
-@php
-    $filas = \App\Models\DetalleHorarioGrupo::filasDeLaCuadricula();
-    $dias = config('horario.dias');
-@endphp
-
 @section('contenido')
 <div class="pagina">
     <div class="pagina-encabezado">
@@ -59,48 +54,7 @@
             @endif
         </dl>
 
-        <div class="hor-contenedor">
-            <table class="hor-tabla">
-                <thead>
-                    <tr>
-                        <th class="hor-col-hora">Hora</th>
-                        @foreach ($dias as $nombreDia)
-                            <th>{{ $nombreDia }}</th>
-                        @endforeach
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($filas as $fila)
-                        @if ($fila['tipo'] === 'descanso')
-                            <tr class="hor-descanso">
-                                <td class="hor-hora">{{ $fila['inicio'] }} – {{ $fila['fin'] }}</td>
-                                <td colspan="{{ count($dias) }}">Descanso</td>
-                            </tr>
-                        @else
-                            <tr>
-                                <td class="hor-hora"><strong>Bloque {{ $fila['numero'] }}</strong>{{ $fila['inicio'] }} – {{ $fila['fin'] }}</td>
-                                @foreach (array_keys($dias) as $dia)
-                                    @php $clase = $cuadricula[$dia][$fila['numero']] ?? null; @endphp
-                                    <td>
-                                        @if ($clase)
-                                            <div class="hor-celda estatica color-{{ $clase['id_materia'] % 6 }}" title="{{ $clase['materia_nombre'] }}">
-                                                <strong>{{ $clase['materia_clave'] }}</strong>
-                                                <span class="secundario">Grupo {{ $clase['grupo_nombre'] }}</span>
-                                                <span class="secundario" title="{{ $clase['salon_edificio'] }} · {{ $clase['salon_descripcion'] }}">{{ $clase['salon_edificio'] }} · {{ $clase['salon_descripcion'] }}</span>
-                                            </div>
-                                        @elseif ($noDisponible[$dia][$fila['numero']])
-                                            <div class="hor-celda estatica fuera" title="Fuera de su disponibilidad"></div>
-                                        @else
-                                            <div class="hor-celda estatica descarga">Descarga</div>
-                                        @endif
-                                    </td>
-                                @endforeach
-                            </tr>
-                        @endif
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
+        <x-horario-cuadricula :cuadricula="$cuadricula" modo="docente" :no-disponible="$noDisponible" />
 
         <div class="hor-leyenda">
             <span><i></i> Clase asignada</span>

@@ -95,6 +95,57 @@ class Docente extends Model
             ->all();
     }
 
+    /**
+     * Grupos donde imparte en el periodo (HU-10), por nombre: id, nombre ("3°A"), alumnos activos inscritos
+     * y las materias que da en cada uno (clave, nombre y horas a la semana).
+     */
+    public function gruposDelPeriodo(int $idPeriodo): array
+    {
+        $clases = $this->clasesDelPeriodo($idPeriodo);
+
+        if ($clases->isEmpty()) {
+            return [];
+        }
+
+        // Alumnos activos por grupo en una sola consulta
+        $alumnosPorGrupo = DB::table('detalle_grupo as d')
+            ->join('usuario as u', 'u.id', '=', 'd.id_alumno')
+            ->whereIn('d.id_grupo', $clases->pluck('id_grupo')->unique()->all())
+            ->where('u.estado', User::ESTADO_ACTIVO)
+            ->groupBy('d.id_grupo')
+            ->selectRaw('d.id_grupo, count(*) as total')
+            ->pluck('total', 'id_grupo');
+
+        return $clases->groupBy('id_grupo')
+            ->map(fn ($filas, $idGrupo) => [
+                'id' => (int) $idGrupo,
+                'nombre' => $filas->first()->grupo_nombre,
+                'alumnos' => (int) ($alumnosPorGrupo[$idGrupo] ?? 0),
+                'materias' => $filas->groupBy('id_materia')
+                    ->map(fn ($deLaMateria) => [
+                        'clave' => $deLaMateria->first()->materia_clave,
+                        'nombre' => $deLaMateria->first()->materia_nombre,
+                        'horas' => $deLaMateria->count(),
+                    ])
+                    ->sortBy('clave')
+                    ->values()
+                    ->all(),
+            ])
+            ->sortBy('nombre')
+            ->values()
+            ->all();
+    }
+
+    // ¿Tiene al menos una clase en ese grupo del periodo? Es la condición para que el docente vea el grupo y sus alumnos
+    public function imparteEnGrupo(int $idGrupo, int $idPeriodo): bool
+    {
+        return DB::table('vw_horario_docente')
+            ->where('id_docente', $this->id_docente)
+            ->where('id_periodo', $idPeriodo)
+            ->where('id_grupo', $idGrupo)
+            ->exists();
+    }
+
     public function esTiempoCompleto(): bool
     {
         return $this->horas_plaza === self::HORAS_TIEMPO_COMPLETO;

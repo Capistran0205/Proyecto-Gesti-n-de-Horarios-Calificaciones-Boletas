@@ -3,8 +3,6 @@
 @section('titulo', 'Horario del grupo ' . $grupo->nombre_grupo . ' · vista del alumno')
 
 @php
-    $filas = \App\Models\DetalleHorarioGrupo::filasDeLaCuadricula();
-    $dias = config('horario.dias');
     $sinHorario = $resumen['clases'] === 0;
 @endphp
 
@@ -41,46 +39,7 @@
         </div>
     </dl>
 
-    <div class="hor-contenedor">
-        <table class="hor-tabla">
-            <thead>
-                <tr>
-                    <th class="hor-col-hora">Hora</th>
-                    @foreach ($dias as $nombreDia)
-                        <th>{{ $nombreDia }}</th>
-                    @endforeach
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($filas as $fila)
-                    @if ($fila['tipo'] === 'descanso')
-                        <tr class="hor-descanso">
-                            <td class="hor-hora">{{ $fila['inicio'] }} – {{ $fila['fin'] }}</td>
-                            <td colspan="{{ count($dias) }}">Descanso</td>
-                        </tr>
-                    @else
-                        <tr>
-                            <td class="hor-hora"><strong>Bloque {{ $fila['numero'] }}</strong>{{ $fila['inicio'] }} – {{ $fila['fin'] }}</td>
-                            @foreach (array_keys($dias) as $dia)
-                                @php $clase = $cuadricula[$dia][$fila['numero']] ?? null; @endphp
-                                <td>
-                                    @if ($clase)
-                                        <div class="hor-celda estatica color-{{ $clase['id_materia'] % 6 }}">
-                                            <strong>{{ $clase['materia_clave'] }}</strong>
-                                            <span class="secundario" title="{{ $clase['docente_nombre'] }}">{{ $clase['docente_nombre'] }}</span>
-                                            <span class="secundario" title="{{ $clase['salon_edificio'] }} · {{ $clase['salon_descripcion'] }}">{{ $clase['salon_edificio'] }} · {{ $clase['salon_descripcion'] }}</span>
-                                        </div>
-                                    @else
-                                        <div class="hor-celda estatica vacia">—</div>
-                                    @endif
-                                </td>
-                            @endforeach
-                        </tr>
-                    @endif
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+    <x-horario-cuadricula :cuadricula="$cuadricula" modo="alumno" />
 
     <div class="hor-tarjeta hor-lista-materias">
         <h2>Materias del grupo</h2>

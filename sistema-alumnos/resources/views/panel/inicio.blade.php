@@ -23,6 +23,7 @@
         ],
         3 => [
             ['Mi horario', 'Consultar el horario de tu grupo: materia, docente y aula de cada clase.', route('alumno.horario.index')],
+            ['Mis calificaciones', 'Consultar tus calificaciones por bloque y la final de cada materia.', route('alumno.calificaciones.index')],
         ],
         default => [],
     };

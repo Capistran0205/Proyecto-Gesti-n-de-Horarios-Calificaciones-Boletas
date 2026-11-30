@@ -3,6 +3,8 @@
     $tituloErrores = trim($__env->yieldContent('titulo-errores')) ?: 'No se pudo completar la operación';
     $introErrores = trim($__env->yieldContent('intro-errores')) ?: 'Revisa y corrige lo siguiente:';
     $tituloExito = trim($__env->yieldContent('titulo-exito')) ?: 'Operación exitosa';
+    // Pantallas que muestran sus errores de validación dentro de la página (no en la ventana emergente)
+    $erroresEnLinea = trim($__env->yieldContent('errores-en-linea')) !== '';
 @endphp
 <!DOCTYPE html>
 <html lang="es">
@@ -37,7 +39,7 @@
         <x-modal-mensaje tipo="exito" :titulo="$tituloExito" :mensaje="session('exito')" :contrasena="$contrasenaEntregada ?? null" />
     @elseif (session('error'))
         <x-modal-mensaje tipo="error" :titulo="$tituloErrores" :mensaje="session('error')" />
-    @elseif ($errors->any())
+    @elseif ($errors->any() && ! $erroresEnLinea)
         <x-modal-mensaje tipo="error" :titulo="$tituloErrores" :intro="$introErrores" :items="$errors->all()" />
     @endif
 </body>

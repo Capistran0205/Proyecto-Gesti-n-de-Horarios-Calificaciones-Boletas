@@ -148,12 +148,12 @@ Reglas de los gates:
   | 4 | 17:50–18:40 | | | |
 
   Define esta tabla **una sola vez** (p. ej., `config/horario.php`) y reutilízala en todas las vistas de horario.
-- **Calificaciones:** escala 5–10, mínimo aprobatorio 6, tres bloques (parciales) por semestre, final = promedio de los tres. Redondeo: decimal ≥ .5 sube, < .5 baja. Una calificación no aprobatoria se muestra como **5 en rojo**.
+- **Calificaciones:** tres bloques (parciales) por semestre; escala 5–10 con **un solo decimal** (p. ej., 8.1) y **solo números** (sin NP, "A" ni "N/A" por ahora). Mínimo aprobatorio 6; los valores menores a 6 se marcan en rojo. Lo capturado no se redondea. La **final es el promedio** de los tres bloques (suma entre 3), se calcula al mostrarla y no se guarda. El esquema de `calificacion_alumno` no cambia (`CHECK` de 5 a 10). La final y el promedio general se redondean a un decimal (half up); el promedio general se calcula sobre las finales ya redondeadas, y el rojo se evalúa sobre el valor redondeado.
 - **Grupos:** tope de 40 alumnos; solo el SuperUsuario puede subir `capacidad_max`.
 
 ## 6. Fuera de alcance (no implementar)
 
-Modalidad y turno como criterio, apertura/cierre de captura de calificaciones, repites/regularizaciones, reprobación, materias pendientes, alumno irregular, asistencias, validación de la DGB, bitácora de cambios/auditoría, cifrado de CURP/RFC/NSS, calendario escolar, tiempos de modificación de horarios, migración de datos, hospedaje y respaldos.
+Modalidad y turno como criterio, apertura/cierre de captura de calificaciones, importación de calificaciones desde Excel, NP / "A" / "N/A" en calificaciones, repites/regularizaciones, reprobación, materias pendientes, alumno irregular, asistencias, validación de la DGB, bitácora de cambios/auditoría, cifrado de CURP/RFC/NSS, calendario escolar, tiempos de modificación de horarios, migración de datos, hospedaje y respaldos.
 
 ## 7. Planes por módulo
 

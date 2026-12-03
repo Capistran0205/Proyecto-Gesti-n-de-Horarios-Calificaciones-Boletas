@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -53,8 +54,28 @@ class Alumno extends Model
         ];
     }
 
-    // Pendiente: este modelo todavía no tiene la relación con las calificaciones del alumno (calificaciones()).
-    // Por ahora, las calificaciones se consultan desde el modelo CalificacionAlumno.
+    // Todas las calificaciones capturadas del alumno (de cualquier materia, parcial y periodo)
+    public function calificaciones(): HasMany
+    {
+        return $this->hasMany(CalificacionAlumno::class, 'id_alumno', 'id_alumno');
+    }
+
+    /**
+     * Calificaciones capturadas del alumno en un periodo, agrupadas por materia:
+     * [id_materia => [1 => 8.1, 2 => 9.0, 3 => 7.5]]. Los parciales sin capturar no aparecen.
+     * La usan "Mis calificaciones" y la boleta, a través del servicio CalificacionesDelAlumno.
+     */
+    public function calificacionesDelPeriodo(int $idPeriodo): array
+    {
+        return $this->calificaciones()
+            ->where('id_periodo', $idPeriodo)
+            ->get(['id_materia', 'bloque', 'calificacion'])
+            ->groupBy('id_materia')
+            ->map(fn ($filas) => $filas->mapWithKeys(fn ($fila) => [(int) $fila->bloque => (float) $fila->calificacion])
+                ->sortKeys()
+                ->all())
+            ->all();
+    }
 
     // Datos de acceso del alumno (matrícula, correo, contraseña): vienen de la tabla de usuarios
     public function usuario(): BelongsTo

@@ -1,12 +1,15 @@
 <!DOCTYPE html>
-{{-- Plantilla del PDF de la boleta (dompdf). Es independiente del layout web: CSS propio, tablas simples y sin flexbox ni grid. --}}
+{{-- Plantilla del PDF de la boleta (la genera la librería dompdf). No usa el diseño de la página: lleva sus propios estilos y solo tablas sencillas, --}}
+{{-- porque dompdf no entiende los diseños modernos de la web (flexbox y grid). --}}
 @php
+    // Reglas de calificaciones: dan el formato con un decimal y dicen si una nota aprueba.
     use App\Support\Calificacion;
 @endphp
 <html lang="es">
 <head>
     <meta charset="utf-8">
     <title>Boleta de calificaciones</title>
+    {{-- Estilos propios del PDF. Se usa la letra DejaVu Sans porque viene con dompdf y muestra bien los acentos. --}}
     <style>
         @page { margin: 2cm 1.8cm; }
         body { font-family: 'DejaVu Sans', sans-serif; font-size: 11pt; color: #1c2430; }
@@ -28,10 +31,12 @@
     </style>
 </head>
 <body>
+    {{-- Encabezado de la boleta. --}}
     <p class="sobretitulo">Final de semestre</p>
     <h1>Boleta de calificaciones</h1>
     <div class="linea"></div>
 
+    {{-- Datos del alumno: nombre, periodo, semestre y grupo (la especialidad solo si el grupo la tiene). --}}
     <table class="datos">
         <tr>
             <td><span class="etiqueta">Nombre</span><span class="valor">{{ $datos['alumno'] }}</span></td>
@@ -48,6 +53,7 @@
         @endif
     </table>
 
+    {{-- Tabla de materias con la calificación final de cada una (en rojo si es menor a 6) y, al final, el promedio general. --}}
     <table class="materias">
         <thead>
             <tr>
@@ -62,6 +68,7 @@
                     <td class="nota {{ Calificacion::esAprobatoria($fila['final']) ? '' : 'baja' }}">{{ Calificacion::formato($fila['final']) }}</td>
                 </tr>
             @endforeach
+            {{-- Fila final: promedio general del semestre. --}}
             <tr class="promedio">
                 <td>Promedio general del semestre</td>
                 <td class="nota {{ Calificacion::esAprobatoria($datos['promedio_general']) ? '' : 'baja' }}">{{ Calificacion::formato($datos['promedio_general']) }}</td>
@@ -69,6 +76,7 @@
         </tbody>
     </table>
 
+    {{-- Nota al pie. --}}
     <p class="pie">La calificación final de cada materia es el promedio de los tres bloques. Las calificaciones menores a 6 se muestran en rojo.</p>
 </body>
 </html>

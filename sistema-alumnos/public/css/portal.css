@@ -293,3 +293,32 @@ h1 { font-size: 1.9rem; margin: 0 0 1.25rem; }
     .campos-bloqueados { min-width: 0; }
 }
 .campos-bloqueados { border: 0; padding: 0; margin: 0; min-width: 0; }
+
+/* Calificaciones del docente (Plan 09): mis grupos y captura por bloque */
+.cal-contenedor { margin-top: 1rem; }
+.cal-tabla-grupos { min-width: 760px; }
+.cal-tabla { min-width: 640px; }
+.cal-subtexto { display: block; margin-top: .1rem; color: #5b6573; }
+.cal-chip { display: block; min-width: 8rem; padding: .5rem .8rem; text-decoration: none; border: 1px solid; border-radius: 8px; }
+.cal-chip strong { display: block; font-size: 1rem; }
+.cal-chip span { font-size: .8rem; font-weight: 600; }
+.cal-chip:hover { box-shadow: 0 1px 4px rgba(31, 58, 95, .25); }
+.cal-chip.completo { color: #17603a; background: #e1f2e7; border-color: #bddfc9; }
+.cal-chip.incompleto { color: #7a4b00; background: #fff2d6; border-color: #f3d79a; }
+.cal-chip.sin_captura { color: #3b4452; background: #e8ebf1; border-color: #d5dae2; }
+.cal-leyenda { display: flex; align-items: center; gap: 1rem 1.5rem; flex-wrap: wrap; margin-top: 1rem; font-size: .85rem; color: #5b6573; }
+.cal-leyenda i { margin-right: .4rem; font-style: normal; }
+.cal-pestanas { display: flex; gap: .7rem; flex-wrap: wrap; }
+.cal-pestana { min-width: 9.5rem; padding: .6rem 1.1rem; color: #1f3a5f; text-decoration: none; background: #fff; border: 1px solid #d5dae2; border-radius: 8px; }
+.cal-pestana strong, .cal-pestana small { display: block; }
+.cal-pestana small { margin-top: .1rem; font-size: .78rem; color: #5b6573; }
+.cal-pestana.activa { color: #fff; background: #1f3a5f; border-color: #1f3a5f; }
+.cal-pestana.activa small { color: #dbe4f2; }
+.cal-entrada { width: 5.5rem; height: 2.6rem; padding: 0 .7rem; font: inherit; font-size: 1rem; font-weight: 700; text-align: right; color: #1c2430; background: #fff; border: 1.5px solid #c3cad6; border-radius: 8px; }
+.cal-entrada:focus { outline: 2px solid #9db8dd; border-color: #1f3a5f; }
+.cal-entrada.cal-bajo { color: #9b1c14; border-color: #b4261b; }
+.cal-entrada.cal-error { color: #9b1c14; background: #fce8e6; border-color: #b4261b; }
+.cal-estado-error { white-space: normal; }
+.cal-resumen { display: flex; gap: .5rem 2rem; flex-wrap: wrap; margin: .9rem 0 0; font-size: .9rem; }
+.cal-acciones { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid #e8ebf1; }
+.cal-cambios { padding: .4rem .8rem; font-size: .85rem; color: #7a4b00; background: #fff2d6; border-radius: 6px; }

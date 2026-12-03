@@ -16,6 +16,7 @@ use App\Http\Controllers\Alumno\BoletaController;
 use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController;
 use App\Http\Controllers\Alumno\MisCalificacionesController;
 use App\Http\Controllers\CambioContrasenaController;
+use App\Http\Controllers\Docente\CalificacionController;
 use App\Http\Controllers\Docente\MiHorarioController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\SuperUsuario\AdministradorController;
@@ -182,6 +183,13 @@ Route::middleware('auth')->group(function () {
         // Módulo 8: consultas del docente (HU-09), solo lectura. Sus grupos y alumnos (HU-10) se integran con el Plan 09
         Route::middleware('rol:2')->prefix('docente')->name('docente.')->group(function () {
             Route::get('horario', [MiHorarioController::class, 'index'])->name('horario.index');
+
+            // Módulo 9: carga y edición de calificaciones por bloque (HU-11)
+            Route::prefix('calificaciones')->name('calificaciones.')->controller(CalificacionController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('{grupo}/{materia}/{bloque}', 'edit')->whereNumber(['grupo', 'materia'])->where('bloque', '[1-3]')->name('edit');
+                Route::put('{grupo}/{materia}/{bloque}', 'update')->whereNumber(['grupo', 'materia'])->where('bloque', '[1-3]')->name('update');
+            });
         });
 
         // Módulo 10: consultas del alumno (HU-12), solo lectura

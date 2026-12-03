@@ -4,10 +4,13 @@
 
 @section('contenido')
 @php
+    // Reglas de calificaciones: dan el formato con un decimal y dicen si una nota aprueba.
     use App\Support\Calificacion;
 
+    // La boleta se puede descargar solo si hay datos y no falta ninguna calificación.
     $disponible = $datos && $datos['disponible'];
 @endphp
+{{-- Pantalla "Boleta del semestre": vista previa de la boleta del alumno, o el aviso de qué calificaciones faltan para poder generarla. --}}
 <div class="pagina">
     <div class="pagina-encabezado">
         <div>
@@ -15,8 +18,10 @@
             <h1>Boleta del semestre</h1>
             <p class="encabezado-subtitulo">{{ $periodo ? "Periodo vigente: {$periodo->rango_corto}" : 'No hay un periodo escolar registrado.' }}</p>
         </div>
+        {{-- Botones: ver las calificaciones, descargar el PDF y regresar al menú principal. --}}
         <div class="pagina-acciones">
             <a href="{{ route('alumno.calificaciones.index') }}" class="btn btn-borde">Ver mis calificaciones</a>
+            {{-- El botón de descarga solo aparece cuando la boleta está completa. --}}
             @if ($disponible)
                 <a href="{{ route('alumno.boleta.descargar') }}" class="btn btn-primario">Descargar PDF</a>
             @endif
@@ -24,6 +29,8 @@
         </div>
     </div>
 
+    {{-- Según el caso se muestra: un aviso (sin periodo, sin grupo o sin materias), la lista de materias pendientes (boleta incompleta) --}}
+    {{-- o la vista previa de la boleta (boleta completa). --}}
     @if (! $periodo)
         <div class="nota-vacia">No hay un periodo escolar registrado.</div>
     @elseif (! $grupo)
@@ -37,9 +44,11 @@
             </div>
             <p>La boleta está disponible cuando todas las materias de tu grupo tienen los tres bloques capturados. Estas materias aún tienen calificaciones pendientes:</p>
 
+            {{-- Materias con parciales pendientes y cuáles faltan en cada una. --}}
             <div class="bol-pendientes">
                 @foreach ($datos['incompletas'] as $materia)
                     @php
+                        // Texto que dice qué parciales faltan: "Falta el bloque 2" o "Faltan los bloques 1 y 3".
                         $faltan = $materia['faltan'];
                         $texto = count($faltan) === 1
                             ? 'Falta el bloque ' . $faltan[0]
@@ -58,11 +67,13 @@
     @else
         <p class="ayuda">Vista previa de tu boleta. El PDF que descargas tiene el mismo contenido.</p>
 
+        {{-- Boleta completa: una hoja con los datos del alumno, la calificación final de cada materia y el promedio general. El PDF tiene el mismo contenido. --}}
         <article class="bol-papel">
             <p class="bol-sobretitulo">Final de semestre</p>
             <h2 class="bol-titulo">Boleta de calificaciones</h2>
             <hr class="bol-linea">
 
+            {{-- Datos del alumno y del grupo; la especialidad solo aparece si el grupo la tiene. --}}
             <dl class="bol-datos">
                 <div><dt>Nombre</dt><dd>{{ $datos['alumno'] }}</dd></div>
                 <div><dt>Periodo</dt><dd>{{ $datos['periodo'] }}</dd></div>
@@ -82,12 +93,14 @@
                         </tr>
                     </thead>
                     <tbody>
+                        {{-- Una fila por cada materia con su calificación final (en rojo si es menor a 6). --}}
                         @foreach ($datos['filas'] as $fila)
                             <tr>
                                 <td>{{ $fila['materia'] }}</td>
                                 <td class="bol-nota {{ Calificacion::esAprobatoria($fila['final']) ? '' : 'bol-baja' }}">{{ Calificacion::formato($fila['final']) }}</td>
                             </tr>
                         @endforeach
+                        {{-- Promedio general del semestre (promedio de las finales de todas las materias). --}}
                         <tr class="bol-promedio">
                             <td>Promedio general del semestre</td>
                             <td class="bol-nota bol-promedio-valor {{ Calificacion::esAprobatoria($datos['promedio_general']) ? '' : 'bol-baja' }}">{{ Calificacion::formato($datos['promedio_general']) }}</td>

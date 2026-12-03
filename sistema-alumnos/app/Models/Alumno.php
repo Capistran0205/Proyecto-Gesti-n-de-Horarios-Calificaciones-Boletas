@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +41,8 @@ class Alumno extends Model
         ];
     }
 
+    // La relación calificaciones() se agrega en el módulo de calificaciones, cuando exista CalificacionAlumno.
+
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_alumno');
@@ -50,27 +51,6 @@ class Alumno extends Model
     public function especialidad(): BelongsTo
     {
         return $this->belongsTo(Especialidad::class, 'id_especialidad');
-    }
-
-    public function calificaciones(): HasMany
-    {
-        return $this->hasMany(CalificacionAlumno::class, 'id_alumno', 'id_alumno');
-    }
-
-    /**
-     * Calificaciones capturadas del alumno en un periodo, agrupadas por materia:
-     * [id_materia => [1 => 8.1, 2 => 9.0, 3 => 7.5]]. Los bloques sin capturar no aparecen.
-     */
-    public function calificacionesDelPeriodo(int $idPeriodo): array
-    {
-        return $this->calificaciones()
-            ->where('id_periodo', $idPeriodo)
-            ->get(['id_materia', 'bloque', 'calificacion'])
-            ->groupBy('id_materia')
-            ->map(fn ($filas) => $filas->mapWithKeys(fn ($fila) => [(int) $fila->bloque => (float) $fila->calificacion])
-                ->sortKeys()
-                ->all())
-            ->all();
     }
 
     // Grupos del alumno a lo largo de los periodos (detalle_grupo)

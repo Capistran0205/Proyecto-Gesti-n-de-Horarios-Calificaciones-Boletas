@@ -19,7 +19,6 @@
         ],
         2 => [
             ['Mi horario', 'Consultar tus clases de la semana: materia, grupo y aula.', route('docente.horario.index')],
-            ['Calificaciones', 'Capturar y editar las calificaciones de tus grupos por bloque.', route('docente.calificaciones.index')],
         ],
         3 => [
             ['Mi horario', 'Consultar el horario de tu grupo: materia, docente y aula de cada clase.', route('alumno.horario.index')],

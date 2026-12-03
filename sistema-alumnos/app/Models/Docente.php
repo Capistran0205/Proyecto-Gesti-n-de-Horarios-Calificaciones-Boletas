@@ -146,17 +146,6 @@ class Docente extends Model
             ->exists();
     }
 
-    // ¿Imparte esa materia en ese grupo y periodo? Es la condición para capturar calificaciones (Plan 09)
-    public function imparte(int $idGrupo, int $idMateria, int $idPeriodo): bool
-    {
-        return DB::table('vw_horario_docente')
-            ->where('id_docente', $this->id_docente)
-            ->where('id_periodo', $idPeriodo)
-            ->where('id_grupo', $idGrupo)
-            ->where('id_materia', $idMateria)
-            ->exists();
-    }
-
     public function esTiempoCompleto(): bool
     {
         return $this->horas_plaza === self::HORAS_TIEMPO_COMPLETO;

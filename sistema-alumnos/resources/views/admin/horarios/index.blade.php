@@ -4,11 +4,13 @@
 @section('titulo-errores', 'No se pudo completar la operación')
 
 @section('contenido')
+{{-- Pantalla principal de horarios: lista de los grupos del periodo con el estado de su horario. Desde aquí se entra a armar o revisar el horario de cada grupo --}}
 <div class="pagina">
     <div class="pagina-encabezado">
         <div>
             <p class="migas">Panel Administrador › Horarios</p>
             <h1>Horarios</h1>
+            {{-- Dice qué periodo se está viendo (vigente o escolar) o avisa que todavía no hay periodos registrados --}}
             <p class="encabezado-subtitulo">
                 @if ($periodo)
                     Periodo {{ $periodo->id === $periodoVigente?->id ? 'vigente' : 'escolar' }}: {{ $periodo->rango_corto }}. El horario se arma por grupo; el del docente se genera solo.
@@ -19,10 +21,12 @@
         </div>
         <div class="encabezado-acciones">
             <x-boton-regresar />
+            {{-- Acceso al horario de cada docente (solo consulta) --}}
             <a href="{{ route('admin.horarios.docentes.index') }}" class="btn btn-borde">Horarios de docentes</a>
         </div>
     </div>
 
+    {{-- Filtros: semestre y estado del horario (completo, incompleto o sin horario). Si ya se había elegido un periodo, se conserva --}}
     <form method="GET" action="{{ route('admin.horarios.index') }}" class="filtros">
         @if (request()->filled('periodo'))
             <input type="hidden" name="periodo" value="{{ $idPeriodo }}">
@@ -49,6 +53,7 @@
         <a href="{{ route('admin.horarios.index') }}" class="btn btn-borde">Limpiar</a>
     </form>
 
+    {{-- Lista de grupos: una fila por cada grupo --}}
     <div class="tabla-contenedor">
         <table class="tabla">
             <thead>
@@ -63,10 +68,14 @@
                 </tr>
             </thead>
             <tbody>
+                {{-- Se repite una fila por cada grupo del periodo --}}
                 @forelse ($grupos as $grupo)
                     @php
+                        // Resumen de horas de este grupo (ya calculado en el controlador)
                         $resumen = $resumenes[$grupo->id];
+                        // Sin horario significa que el grupo no tiene ninguna clase
                         $sinHorario = $resumen['clases'] === 0;
+                        // Si el periodo ya terminó, el horario solo se puede consultar
                         $editable = $grupo->permiteEditarHorario();
                     @endphp
                     <tr>
@@ -74,6 +83,7 @@
                         <td>{{ $grupo->semestre }}</td>
                         <td>{{ $grupo->especialidad->descripcion ?? '—' }}</td>
                         <td>
+                            {{-- Etiqueta del horario: gris si no tiene clases, verde si está completo, amarilla si le faltan o le sobran horas --}}
                             @if ($sinHorario)
                                 <span class="insignia neutra">Sin horario</span>
                             @elseif ($resumen['completo'])
@@ -82,8 +92,10 @@
                                 <span class="insignia aviso">Incompleto</span>
                             @endif
                         </td>
+                        {{-- Horas asignadas / horas que necesita el grupo en total --}}
                         <td>{{ $resumen['clases'] }} / {{ $resumen['requeridas'] }}</td>
                         <td class="tenue-celda">
+                            {{-- Qué está pendiente: sin clases, nada, o las horas que faltan y las que sobran --}}
                             @if ($sinHorario)
                                 Sin clases asignadas
                             @elseif ($resumen['completo'])
@@ -96,10 +108,12 @@
                             @endif
                         </td>
                         <td>
+                            {{-- Botón de la fila: "Armar horario" si está vacío, "Ver / editar" si ya tiene clases y se puede modificar, o "Ver" si el periodo ya terminó --}}
                             <a href="{{ route('admin.horarios.edit', $grupo) }}"
                                class="btn btn-mini {{ $sinHorario && $editable ? 'armar' : 'editar' }}">{{ $sinHorario && $editable ? 'Armar horario' : ($editable ? 'Ver / editar' : 'Ver') }}</a>
                         </td>
                     </tr>
+                {{-- Mensaje cuando no hay grupos que mostrar --}}
                 @empty
                     <tr><td colspan="7" class="vacio">No se encontraron grupos{{ $periodo ? '' : ': no hay un periodo escolar' }}.</td></tr>
                 @endforelse
@@ -107,6 +121,7 @@
         </table>
     </div>
 
+    {{-- Total de grupos, aclaración de qué es un horario completo y botones para cambiar de página --}}
     <div class="pie-tabla">
         <span>Mostrando {{ $grupos->count() }} de {{ $grupos->total() }} grupos. Un horario está completo cuando cada materia tiene exactamente sus horas semanales.</span>
         <x-paginacion :paginador="$grupos" />

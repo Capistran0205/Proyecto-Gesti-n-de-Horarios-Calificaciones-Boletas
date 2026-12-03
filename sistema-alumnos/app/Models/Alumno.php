@@ -8,30 +8,42 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
+// Datos propios del alumno: CURP, NSS, año de ingreso, semestre y especialidad.
+// Sus datos de acceso (matrícula, correo y contraseña) están en la tabla de usuarios y se conectan con el modelo User.
 class Alumno extends Model
 {
-    // Mismas expresiones que los CHECK de esquema_preparatoria.sql (CURP: una sola definición, la del administrador)
+    // Formato válido de la CURP y del NSS. Son los mismos que revisa la base de datos al guardar
+    // (la CURP se define una sola vez, en el modelo Administrador, y aquí se reutiliza).
     public const REGEX_CURP = Administrador::REGEX_CURP;
+    // El NSS (número de seguro social) debe tener exactamente 11 números
     public const REGEX_NSS = '/^[0-9]{11}$/';
 
+    // El bachillerato tiene 6 semestres
     public const SEMESTRE_MINIMO = 1;
     public const SEMESTRE_MAXIMO = 6;
     // Desde este semestre el alumno cursa una especialidad
     public const SEMESTRE_INICIO_ESPECIALIDAD = 5;
 
+    // Años permitidos para el año de ingreso (la generación del alumno)
     public const ANIO_INGRESO_MINIMO = 2000;
     public const ANIO_INGRESO_MAXIMO = 2100;
 
+    // Tabla de la base de datos donde se guardan los datos del alumno
     protected $table = 'alumno';
 
+    // El identificador del alumno es el mismo número que el de su usuario (no se crea uno nuevo)
     protected $primaryKey = 'id_alumno';
 
+    // Ese número no se asigna solo: viene del usuario al que pertenece el alumno
     public $incrementing = false;
 
+    // Esta tabla no guarda fecha de registro ni de modificación
     public $timestamps = false;
 
+    // Datos que se pueden llenar al registrar o modificar un alumno
     protected $fillable = ['id_alumno', 'id_especialidad', 'curp', 'nss', 'anio_ingreso', 'semestre'];
 
+    // Al leer estos datos de la base, se convierten a números enteros
     protected function casts(): array
     {
         return [
@@ -41,13 +53,16 @@ class Alumno extends Model
         ];
     }
 
-    // La relación calificaciones() se agrega en el módulo de calificaciones, cuando exista CalificacionAlumno.
+    // Pendiente: este modelo todavía no tiene la relación con las calificaciones del alumno (calificaciones()).
+    // Por ahora, las calificaciones se consultan desde el modelo CalificacionAlumno.
 
+    // Datos de acceso del alumno (matrícula, correo, contraseña): vienen de la tabla de usuarios
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_alumno');
     }
 
+    // Especialidad que cursa. Solo la tiene desde 5.º semestre; antes queda vacía
     public function especialidad(): BelongsTo
     {
         return $this->belongsTo(Especialidad::class, 'id_especialidad');
@@ -59,8 +74,8 @@ class Alumno extends Model
         return $this->belongsToMany(Grupo::class, 'detalle_grupo', 'id_alumno', 'id_grupo');
     }
 
-    // Grupos: se leen directo de las tablas grupo y detalle_grupo (el modelo Grupo llega con el módulo de grupos).
-    // "Vigente" = el periodo que devuelve PeriodoEscolar::vigente().
+    // Funciones para saber en qué grupo está el alumno. "Vigente" quiere decir el periodo escolar que está en curso
+    // (el que devuelve PeriodoEscolar::vigente()). Los grupos se leen de las tablas grupo y detalle_grupo.
 
     // Nombre en pantalla del grupo: "3°E"
     public static function nombreGrupo(int $semestre, string $letra): string
@@ -71,12 +86,15 @@ class Alumno extends Model
     // Grupos del periodo vigente, para el filtro del listado: objetos {id, nombre}
     public static function gruposDelPeriodoVigente(): Collection
     {
+        // Periodo escolar que está en curso
         $idPeriodo = PeriodoEscolar::vigente()?->id;
 
+        // Si no hay ningún periodo registrado, no hay grupos que mostrar
         if ($idPeriodo === null) {
             return collect();
         }
 
+        // Busca los grupos de ese periodo (ordenados por semestre y letra) y les pone su nombre, por ejemplo "3°E"
         return DB::table('grupo')
             ->where('id_periodo', $idPeriodo)
             ->orderBy('semestre')
@@ -88,12 +106,16 @@ class Alumno extends Model
     // Grupo vigente de varios alumnos en una sola consulta: [id_alumno => {id, nombre}]. Quien no aparece no tiene grupo.
     public static function gruposVigentesDe(array $idsAlumno): Collection
     {
+        // Periodo escolar que está en curso
         $idPeriodo = PeriodoEscolar::vigente()?->id;
 
+        // Sin periodo en curso o sin alumnos en la lista, no hay nada que buscar
         if ($idPeriodo === null || count($idsAlumno) === 0) {
             return collect();
         }
 
+        // Una sola búsqueda para todos los alumnos de la lista (más rápido que buscar uno por uno):
+        // une a cada alumno con su grupo de este periodo
         return DB::table('detalle_grupo as d')
             ->join('grupo as g', 'g.id', '=', 'd.id_grupo')
             ->where('g.id_periodo', $idPeriodo)
@@ -121,12 +143,16 @@ class Alumno extends Model
     // Lo saca del grupo del periodo vigente (borra solo esa asignación; periodos anteriores y calificaciones se conservan)
     public function salirDelGrupoVigente(): int
     {
+        // Periodo escolar que está en curso
         $idPeriodo = PeriodoEscolar::vigente()?->id;
 
+        // Sin periodo en curso no hay grupo del cual salir
         if ($idPeriodo === null) {
             return 0;
         }
 
+        // Borra solo la asignación a un grupo de este periodo; los grupos de periodos pasados no se tocan.
+        // Devuelve cuántas asignaciones borró (0 si el alumno no tenía grupo)
         return DB::table('detalle_grupo')
             ->where('id_alumno', $this->id_alumno)
             ->whereIn('id_grupo', fn ($consulta) => $consulta->select('id')->from('grupo')->where('id_periodo', $idPeriodo))

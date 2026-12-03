@@ -2,21 +2,26 @@
 
 namespace App\Http\Requests\Concerns;
 
+// Reglas del formulario de una clase del horario: que la materia, el docente y el aula existan y lleguen en el formato correcto.
+// Que la clase sea posible (sin choques, con el docente disponible, etc.) lo revisa el servicio ValidadorHorario.
 /**
  * Reglas de formato y mensajes de la captura de una clase del horario. Las reglas de negocio
  * (materia del grupo, disponibilidad, choques, etc.) las revisa App\Services\ValidadorHorario.
  */
 trait ValidaClase
 {
+    // Reglas de los tres datos que se eligen en el panel de captura: materia, docente y aula (el día y el bloque se agregan en StoreClaseRequest).
     protected function reglasClase(): array
     {
         return [
-            'id_materia' => ['required', 'integer', 'exists:materia,id'],
-            'id_docente' => ['required', 'integer', 'exists:docente,id_docente'],
-            'id_salon' => ['required', 'integer', 'exists:salon,id'],
+            'id_materia' => ['required', 'integer', 'exists:materia,id'], // Obligatoria, un número, y debe ser una materia que exista
+            'id_docente' => ['required', 'integer', 'exists:docente,id_docente'], // Obligatorio y debe ser un docente que exista
+            'id_salon' => ['required', 'integer', 'exists:salon,id'], // Obligatoria y debe ser un aula que exista
         ];
     }
 
+    // Textos que se muestran cuando un dato no cumple una regla (cada mensaje explica qué hay que corregir).
+    // Incluye los del día y el bloque, que solo se piden al agregar una clase nueva.
     protected function mensajesClase(): array
     {
         return [
@@ -29,6 +34,7 @@ trait ValidaClase
             'id_salon.required' => 'Selecciona el aula.',
             'id_salon.integer' => 'El aula no es válida.',
             'id_salon.exists' => 'El aula seleccionada no existe.',
+            // Día (de lunes a viernes) y bloque (del 1 al 7) de la celda
             'dia_semana.required' => 'Indica el día de la clase.',
             'dia_semana.integer' => 'El día no es válido.',
             'dia_semana.between' => 'El día debe ser de lunes (1) a viernes (5).',

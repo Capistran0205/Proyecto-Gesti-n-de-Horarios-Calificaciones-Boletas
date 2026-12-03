@@ -23,26 +23,28 @@ use Illuminate\Support\Facades\Log;
  */
 class AdministradorController extends Controller
 {
-    private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, avisa al responsable del sistema.';
-
+    // Mensaje genérico
+    private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, consulte a su médico.';
+    // Función para mostrar los resultados de manera paginada de 15 registros máximo
     public function index(Request $request)
     {
         $buscar = trim((string) $request->query('buscar'));
         $estado = (string) $request->query('estado', 'todos'); // '1' activos, '0' bajas, 'todos'
 
+        // El scope limita a rol 1 y with() carga la tabla hija en una sola consulta extra
         $administradores = User::administradores()
-            ->with('administrador')
+            ->with('administrador') // Consulta si existe el usuario
             ->when($buscar !== '', function ($consulta) use ($buscar) {
                 // Busca por número de empleado o por el nombre completo ("Ana López" también funciona)
                 $consulta->where(fn ($q) => $q
                     ->where('usuario', 'ilike', "%{$buscar}%")
                     ->orWhereRaw("concat_ws(' ', nombre, apellido_pat, apellido_mat) ilike ?", ["%{$buscar}%"]));
             })
-            ->when(in_array($estado, ['0', '1'], true), fn ($consulta) => $consulta->where('estado', (int) $estado))
+            ->when(in_array($estado, ['0', '1'], true), fn ($consulta) => $consulta->where('estado', (int) $estado)) // Mostrar administradores se encuentren o no activos
             ->orderBy('apellido_pat')
-            ->orderBy('nombre')
-            ->paginate(15)
-            ->withQueryString();
+            ->orderBy('nombre') // Ordenar por apellido paterno y nombre
+            ->paginate(15) //Aplicar paginación de 15 registros
+            ->withQueryString(); // conserva búsqueda y filtros al cambiar de página
 
         return view('superusuario.administradores.index', [
             'administradores' => $administradores,
@@ -52,6 +54,7 @@ class AdministradorController extends Controller
         ]);
     }
 
+    // Función para crear administradres (no registra) con su correspondiente contraseña temporal, dicha contraseña se genera en el servidor
     public function create()
     {
         return view('superusuario.administradores.create', [
@@ -59,18 +62,21 @@ class AdministradorController extends Controller
         ]);
     }
 
-    // Botón "Generar otra"
+    // Función para generar nueva contraseña al persionar el Botón "Generar otra"
     public function contrasena(): JsonResponse
     {
         return response()->json(['contrasena' => User::generarContrasenaTemporal()]);
     }
 
+    // Función para registrar administradores nuevos
     public function store(StoreAdministradorRequest $request): RedirectResponse
     {
+        // Se guadan solo aquellos campos permitidos
         $datos = $request->validated();
 
         try {
             $usuario = DB::transaction(function () use ($datos) {
+                // Se registra el usuario mediante transacción, si falla la tabla hija, también se revierte el usuario
                 $usuario = User::create([
                     'nombre' => $datos['nombre'],
                     'apellido_pat' => $datos['apellido_pat'],
@@ -80,9 +86,9 @@ class AdministradorController extends Controller
                     'correo_electronico' => $datos['correo_electronico'],
                     'contrasena' => $datos['contrasena'], // el cast 'hashed' la guarda cifrada
                     'estado' => User::ESTADO_ACTIVO,
-                    'cambio_contrasena_ini' => true,
+                    'cambio_contrasena_ini' => true, // obligatoria para el cambio de contraseña temporal
                 ]);
-
+                // La PK de la tabla hija es la FK al id del usuario recién creado
                 Administrador::create([
                     'id_admin' => $usuario->id,
                     'curp' => $datos['curp'],
@@ -92,6 +98,7 @@ class AdministradorController extends Controller
                 return $usuario;
             });
         } catch (QueryException $error) {
+            // En caso de fallo se registra
             return $this->falloDeBaseDeDatos('registrar administrador', $error)->withInput($request->except('contrasena'));
         }
 
@@ -101,27 +108,28 @@ class AdministradorController extends Controller
             ->with('exito', "Administrador {$usuario->nombre_completo} registrado con el número de empleado {$usuario->usuario}.")
             ->with('contrasena_entregada', Crypt::encryptString($datos['contrasena']));
     }
-
+    // Función para mostrar los datos de los administradores
     public function show(User $usuario)
     {
         $this->validarAdministrador($usuario);
 
         return view('superusuario.administradores.show', ['administrador' => $usuario]);
     }
-
+    // Función para consultar y mostrar los datos actuales del administrador a modificar
     public function edit(User $usuario)
     {
         $this->validarAdministrador($usuario);
 
         return view('superusuario.administradores.edit', ['administrador' => $usuario]);
     }
-
+    // Función que recibe los nuevos datos del administrador
     public function update(UpdateAdministradorRequest $request, User $usuario): RedirectResponse
     {
         $this->validarAdministrador($usuario);
         $datos = $request->validated();
 
         try {
+            // Se actualizan las tablas de Usuario y Administrador; no se editan usuario ni contraseña
             DB::transaction(function () use ($usuario, $datos) {
                 $usuario->update([
                     'nombre' => $datos['nombre'],
@@ -144,7 +152,7 @@ class AdministradorController extends Controller
             ->with('exito', "Los datos de {$usuario->nombre_completo} se actualizaron correctamente.");
     }
 
-    // Baja lógica: nunca se borra el registro
+    // Baja lógica: nunca se borra el registro solo se cambia su estado a inactivo = 0 (impide acceder)
     public function baja(User $usuario): RedirectResponse
     {
         $this->validarAdministrador($usuario);
@@ -152,7 +160,7 @@ class AdministradorController extends Controller
         try {
             DB::transaction(function () use ($usuario) {
                 $usuario->update(['estado' => User::ESTADO_BAJA]);
-                // Cierra las sesiones abiertas para que no siga usando el sistema
+                // Cierra las sesiones abiertas para que no siga usando el sistema. Requiere el driver de la base de datos y la tabla sessions)
                 DB::table('sessions')->where('user_id', $usuario->id)->delete();
             });
         } catch (QueryException $error) {
@@ -164,6 +172,7 @@ class AdministradorController extends Controller
             ->with('exito', "El administrador {$usuario->nombre_completo} fue dado de baja.");
     }
 
+     // Reactivación: se cambia su estado a activo = 1 (permite acceder)
     public function reactivar(User $usuario): RedirectResponse
     {
         $this->validarAdministrador($usuario);
@@ -195,6 +204,7 @@ class AdministradorController extends Controller
         return back()->with('error', self::MENSAJE_ERROR);
     }
 
+    // Función para descifrar la contraseña que se muestra una sola vez
     private function leerContrasenaEntregada(): ?string
     {
         $cifrada = session('contrasena_entregada');

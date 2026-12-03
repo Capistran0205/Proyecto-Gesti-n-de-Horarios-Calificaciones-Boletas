@@ -8,11 +8,14 @@ use App\Models\User;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
+// Revisa los datos del formulario "Nuevo administrador" antes de guardarlos.
+// Si algo está mal, la persona regresa al formulario con los avisos de qué corregir.
 class StoreAdministradorRequest extends FormRequest
 {
+    // ValidaDuplicadosAdministrador revisa que número de empleado, correo, CURP y RFC no estén ya registrados.
     use ValidaDuplicadosAdministrador;
 
-    // Normaliza antes de validar: correo en minúsculas, CURP y RFC en mayúsculas
+    // Antes de validar se limpian los datos: sin espacios de más, correo en minúsculas, CURP y RFC en mayúsculas.
     protected function prepareForValidation(): void
     {
         $this->merge([
@@ -26,32 +29,35 @@ class StoreAdministradorRequest extends FormRequest
         ]);
     }
 
-    // Quita espacios de los extremos y colapsa los repetidos
+    // Quita los espacios del principio y del final, y deja un solo espacio entre palabras.
     private function limpiarNombre($valor): string
     {
         return preg_replace('/\s+/u', ' ', trim((string) $valor));
     }
-
+    // Reglas de los datos del administrador: obligatorios, tamaño máximo y formato (el apellido materno es opcional).
+    // Incluye el número de empleado y la contraseña temporal, que solo se piden al registrar.
     public function rules(): array
     {
-        // La unicidad se revisa en validarDuplicados() para poder avisar si el dato es de un administrador de baja
+        // Que no estén repetidos (número de empleado, correo, CURP y RFC) se revisa más abajo, en withValidator,
+        // para poder avisar si el dato es de un administrador dado de baja.
         return [
-            'usuario' => ['required', 'digits_between:4,30'],
-            'nombre' => ['required', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA],
-            'apellido_pat' => ['required', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA],
-            'apellido_mat' => ['nullable', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA],
-            'correo_electronico' => ['required', 'email', 'max:120'],
-            'curp' => ['required', 'regex:' . Administrador::REGEX_CURP],
-            'rfc' => ['required', 'regex:' . Administrador::REGEX_RFC],
-            'contrasena' => ['required', 'string', 'min:8'],
+            'usuario' => ['required', 'digits_between:4,30'], // Obligatorio y solo números, de 4 a 30 dígitos (es con lo que entra al sistema)
+            'nombre' => ['required', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA], // Obligatorio, máximo 60 caracteres, solo letras y espacios
+            'apellido_pat' => ['required', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA], // Obligatorio, mismas reglas que el nombre
+            'apellido_mat' => ['nullable', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA], // Opcional; si se escribe, mismas reglas que el nombre
+            'correo_electronico' => ['required', 'email', 'max:120'], // Obligatorio y con forma de correo (por ejemplo, nombre@escuela.mx)
+            'curp' => ['required', 'regex:' . Administrador::REGEX_CURP], // Obligatoria y con el formato oficial de 18 caracteres
+            'rfc' => ['required', 'regex:' . Administrador::REGEX_RFC], // Obligatorio y con el formato de 13 caracteres
+            'contrasena' => ['required', 'string', 'min:8'], // Contraseña temporal: obligatoria y de mínimo 8 caracteres
         ];
     }
-
+    // Revisión extra, después de las reglas anteriores: que el número de empleado, el correo, la CURP y el RFC no estén repetidos.
     public function withValidator(Validator $validador): void
     {
+        // null = es un administrador nuevo (no hay nadie a quien excluir); true = también se revisa el número de empleado.
         $this->validarDuplicados($validador, null, true);
     }
-
+    // Avisos en español para cada dato que no cumpla una regla.
     public function messages(): array
     {
         return [

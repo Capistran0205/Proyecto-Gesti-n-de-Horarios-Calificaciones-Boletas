@@ -5,11 +5,12 @@
 @section('titulo-errores', 'No se pudo completar la operación')
 
 @php
-    // Baja de un docente con clases en el periodo vigente: la ventana de baja se abre sola con la advertencia
+    // Si se intentó dar de baja a un docente que tiene clases en el periodo actual, el sistema guarda un aviso; con ese aviso la ventana de confirmación se abre sola
     $advertencia = session('advertencia_baja');
 @endphp
 
 @section('contenido')
+{{-- Pantalla principal de docentes. Las ventanas de confirmación (baja y reactivar) están al final y se abren con los botones de cada fila. La tecla Esc las cierra --}}
 <div class="pagina" @keydown.escape.window="modal = null"
      x-data="{
          modal: @js($advertencia ? 'baja' : null),
@@ -20,6 +21,7 @@
          aviso: @js($advertencia['mensaje'] ?? ''),
          confirmar: @js($advertencia !== null)
      }">
+    {{-- Título de la pantalla y botones para regresar o registrar un docente nuevo --}}
     <div class="pagina-encabezado">
         <div>
             <p class="migas">Panel Administrador › Docentes</p>
@@ -31,6 +33,7 @@
         </div>
     </div>
 
+    {{-- Buscador: por número de empleado o nombre, y filtros por área y por estado (activo o de baja) --}}
     <form method="GET" action="{{ route('admin.docentes.index') }}" class="filtros">
         <div class="grupo crece">
             <label class="etiqueta" for="buscar">Buscar</label>
@@ -57,6 +60,7 @@
         <a href="{{ route('admin.docentes.index') }}" class="btn btn-borde">Limpiar</a>
     </form>
 
+    {{-- Lista de docentes: una fila por cada docente --}}
     <div class="tabla-contenedor">
         <table class="tabla">
             <thead>
@@ -69,12 +73,14 @@
                 </tr>
             </thead>
             <tbody>
+                {{-- Se repite una fila por cada docente encontrado --}}
                 @forelse ($docentes as $usuario)
                     <tr>
                         <td>{{ $usuario->usuario }}</td>
                         <td>{{ $usuario->nombre_completo }}</td>
                         <td>{{ $usuario->docente->curp }}</td>
                         <td>
+                            {{-- Etiqueta verde si está activo y roja si está de baja --}}
                             @if ($usuario->estado === \App\Models\User::ESTADO_ACTIVO)
                                 <span class="insignia activo">Activo</span>
                             @else
@@ -83,6 +89,7 @@
                         </td>
                         <td>
                             <div class="acciones">
+                                {{-- Docente activo: se puede editar o dar de baja. Docente de baja: solo se puede reactivar --}}
                                 @if ($usuario->estado === \App\Models\User::ESTADO_ACTIVO)
                                     <a href="{{ route('admin.docentes.edit', $usuario) }}" class="btn btn-mini editar">Editar</a>
                                     <button type="button" class="btn btn-mini baja"
@@ -94,6 +101,7 @@
                             </div>
                         </td>
                     </tr>
+                {{-- Mensaje que sale cuando la búsqueda no encuentra a nadie --}}
                 @empty
                     <tr><td colspan="5" class="vacio">No se encontraron docentes.</td></tr>
                 @endforelse
@@ -101,12 +109,13 @@
         </table>
     </div>
 
+    {{-- Total de docentes y botones para cambiar de página (15 por página) --}}
     <div class="pie-tabla">
         <span>Mostrando {{ $docentes->count() }} de {{ $docentes->total() }} docentes</span>
         <x-paginacion :paginador="$docentes" />
     </div>
 
-    {{-- Confirmación de baja (con advertencia si tiene clases en el periodo vigente) --}}
+    {{-- Ventana para confirmar la baja. Si el docente tiene clases en el periodo actual, aquí aparece un aviso y hay que confirmar otra vez. La baja no borra nada: el docente se puede reactivar después --}}
     <div class="modal-fondo" x-show="modal === 'baja'" x-cloak role="dialog" aria-modal="true">
         <div class="modal" @click.outside="modal = null">
             <h2>¿Dar de baja a <span x-text="nombre"></span>?</h2>
@@ -119,6 +128,7 @@
             <form method="POST" :action="accion" class="modal-acciones">
                 @csrf
                 @method('PATCH')
+                {{-- Marca que indica que ya se vio el aviso y se quiere continuar con la baja --}}
                 <input type="hidden" name="confirmar" :value="confirmar ? 1 : 0">
                 <button type="button" class="btn btn-borde" @click="modal = null">Cancelar</button>
                 <button type="submit" class="btn btn-peligro" x-text="aviso ? 'Confirmar baja' : 'Dar de baja'">Dar de baja</button>
@@ -126,7 +136,7 @@
         </div>
     </div>
 
-    {{-- Confirmación de reactivación --}}
+    {{-- Ventana para confirmar que se reactiva a un docente dado de baja --}}
     <div class="modal-fondo" x-show="modal === 'reactivar'" x-cloak role="dialog" aria-modal="true">
         <div class="modal" @click.outside="modal = null">
             <h2>¿Reactivar a <span x-text="nombre"></span>?</h2>

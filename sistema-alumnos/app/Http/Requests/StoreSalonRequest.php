@@ -6,9 +6,10 @@ use App\Models\Salon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+// Revisa los datos del formulario "Nueva aula": nombre o número (descripción), edificio y tipo.
 class StoreSalonRequest extends FormRequest
 {
-    // Quita espacios de los extremos y colapsa los repetidos
+    // Antes de validar se quitan los espacios del principio y del final, y se deja un solo espacio entre palabras (en la descripción y en el edificio).
     protected function prepareForValidation(): void
     {
         $this->merge([
@@ -17,19 +18,22 @@ class StoreSalonRequest extends FormRequest
         ]);
     }
 
+    // Reglas de los tres datos del aula.
     public function rules(): array
     {
         return [
-            // Único por (edificio, descripcion), igual que uq_salon_edificio
+            // La descripción es obligatoria (máximo 40 caracteres) y no puede repetirse dentro del mismo edificio; la base de datos también lo exige.
+            // Sí puede repetirse en edificios distintos.
             'descripcion' => [
                 'required', 'string', 'max:40',
                 Rule::unique('salon', 'descripcion')->where('edificio', $this->input('edificio')),
             ],
-            'edificio' => ['required', 'string', 'max:20'],
-            'tipo' => ['required', 'integer', Rule::in(array_keys(Salon::TIPOS))],
+            'edificio' => ['required', 'string', 'max:20'], // Obligatorio, máximo 20 caracteres
+            'tipo' => ['required', 'integer', Rule::in(array_keys(Salon::TIPOS))], // Obligatorio y debe ser uno de los tipos de aula (normal o especial)
         ];
     }
 
+    // Textos de aviso en español para cada dato que no cumpla una regla.
     public function messages(): array
     {
         return [

@@ -6,41 +6,51 @@ use App\Models\Alumno;
 use App\Models\Grupo;
 use Illuminate\Validation\Rule;
 
+// Reglas de validación que comparten registrar y modificar grupos.
+// Validar es revisar que los datos escritos sean correctos antes de guardarlos.
 /** Reglas y mensajes compartidos por el alta y la edición de grupos. */
 trait ValidaGrupo
 {
-    // Letra en mayúscula; la especialidad solo existe en 5.º y 6.º (CHECK ck_grupo_especialidad)
+    // Limpia los datos antes de revisarlos: la letra se pasa a mayúscula y la especialidad solo se conserva en los grupos de 5.º y 6.º semestre
+    // (en los demás se descarta, aunque el formulario la envíe).
     protected function normalizarGrupo(): void
     {
+        // Semestre y especialidad que llegaron del formulario.
         $semestre = (int) $this->input('semestre');
         $especialidad = $this->input('id_especialidad');
 
+        // Los datos limpios reemplazan a los que escribió la persona.
         $this->merge([
             'letra' => mb_strtoupper(trim((string) $this->input('letra'))),
             'id_especialidad' => Alumno::semestreRequiereEspecialidad($semestre) && filled($especialidad) ? $especialidad : null,
         ]);
     }
 
+    // Semestre: obligatorio, un número entero entre 1 y 6.
     protected function reglasSemestre(): array
     {
         return ['required', 'integer', 'between:' . Alumno::SEMESTRE_MINIMO . ',' . Alumno::SEMESTRE_MAXIMO];
     }
 
+    // Especialidad: obligatoria solo si el grupo es de 5.º o 6.º semestre; si se manda, debe existir en el catálogo.
     protected function reglasEspecialidad(): array
     {
         return [
+            // Obligatoria únicamente cuando el semestre es 5 o 6.
             Rule::requiredIf(fn () => Alumno::semestreRequiereEspecialidad((int) $this->input('semestre'))),
             'nullable', 'integer', 'exists:especialidad,id',
         ];
     }
 
-    // Letra A–Z, única por (periodo, semestre). $idGrupoActual excluye al grupo que se edita.
+    // Letra del grupo: una sola letra de la A a la Z que no se repita en el mismo periodo y semestre (no puede haber dos "3°A" en un periodo).
+    // $idGrupoActual es el grupo que se está modificando, para que no se compare contra sí mismo.
     protected function reglasLetra(int|string|null $idPeriodo, ?int $idGrupoActual = null): array
     {
         $reglas = ['required', 'string', 'size:1', 'regex:/^[A-Z]$/'];
 
-        // Sin periodo o semestre válidos no se consulta la BD (los otros campos ya marcan su error)
+        // Solo se busca si el grupo ya existe cuando el periodo y el semestre son números válidos; si no, esos campos ya muestran su propio error.
         if (is_numeric($idPeriodo) && is_numeric($this->input('semestre'))) {
+            // Regla "no repetido": busca otro grupo con la misma letra en ese periodo y semestre.
             $reglas[] = Rule::unique('grupo', 'letra')
                 ->where(fn ($consulta) => $consulta
                     ->where('id_periodo', (int) $idPeriodo)
@@ -51,8 +61,11 @@ trait ValidaGrupo
         return $reglas;
     }
 
+    // Textos que se muestran cuando un dato no cumple una regla. Reciben el nombre del periodo para decir, por ejemplo,
+    // "El grupo 3°A ya está registrado en el periodo Enero 2026 - Junio 2026".
     protected function mensajesGrupo(string $nombrePeriodo): array
     {
+        // Nombre del grupo que se intentó registrar (por ejemplo, "3°A"), para usarlo en el mensaje de repetido.
         $nombreGrupo = Alumno::nombreGrupo((int) $this->input('semestre'), (string) $this->input('letra'));
 
         return [

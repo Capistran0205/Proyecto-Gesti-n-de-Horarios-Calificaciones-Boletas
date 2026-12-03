@@ -5,6 +5,7 @@
 @section('titulo-errores', 'No se pudo completar la operación')
 
 @section('contenido')
+{{-- Pantalla principal de alumnos. Las ventanas de confirmación (baja y reactivación) están al final y se abren con los botones de cada fila. La tecla Esc las cierra --}}
 <div class="pagina" @keydown.escape.window="modal = null"
      x-data="{
          modal: null,
@@ -16,6 +17,7 @@
          especialidad: '',
          requiereEspecialidad() { return Number(this.semestre) >= 5; }
      }">
+    {{-- Título de la pantalla y botones para regresar o registrar un alumno nuevo --}}
     <div class="pagina-encabezado">
         <div>
             <p class="migas">Panel Administrador › Alumnos</p>
@@ -27,6 +29,7 @@
         </div>
     </div>
 
+    {{-- Buscador por matrícula o nombre, y filtros por semestre, grupo (del periodo en curso) y estado (activo o de baja) --}}
     <form method="GET" action="{{ route('admin.alumnos.index') }}" class="filtros">
         <div class="grupo crece">
             <label class="etiqueta" for="buscar">Buscar</label>
@@ -62,6 +65,7 @@
         <a href="{{ route('admin.alumnos.index') }}" class="btn btn-borde">Limpiar</a>
     </form>
 
+    {{-- Lista de alumnos: una fila por cada alumno --}}
     <div class="tabla-contenedor">
         <table class="tabla tabla-ancha">
             <thead>
@@ -78,7 +82,9 @@
                 </tr>
             </thead>
             <tbody>
+                {{-- Se repite una fila por cada alumno encontrado --}}
                 @forelse ($alumnos as $usuario)
+                    {{-- Grupo de este alumno en el periodo en curso (puede no tener) --}}
                     @php $grupoDelAlumno = $gruposDeAlumnos->get($usuario->id); @endphp
                     <tr>
                         <td class="sin-salto">{{ $usuario->usuario }}</td>
@@ -88,6 +94,7 @@
                         <td>{{ $usuario->alumno->semestre }}</td>
                         <td>{{ $usuario->alumno->especialidad->descripcion ?? '—' }}</td>
                         <td class="sin-salto">
+                            {{-- Muestra su grupo o, si no tiene, "Sin grupo" --}}
                             @if ($grupoDelAlumno)
                                 {{ $grupoDelAlumno->nombre }}
                             @else
@@ -95,6 +102,7 @@
                             @endif
                         </td>
                         <td>
+                            {{-- Etiqueta verde si está activo y roja si está de baja --}}
                             @if ($usuario->estado === \App\Models\User::ESTADO_ACTIVO)
                                 <span class="insignia activo">Activo</span>
                             @else
@@ -103,6 +111,7 @@
                         </td>
                         <td>
                             <div class="acciones">
+                                {{-- Alumno activo: se puede editar o dar de baja. Alumno de baja: solo se puede reactivar --}}
                                 @if ($usuario->estado === \App\Models\User::ESTADO_ACTIVO)
                                     <a href="{{ route('admin.alumnos.edit', $usuario) }}" class="btn btn-mini editar">Editar</a>
                                     <button type="button" class="btn btn-mini baja"
@@ -114,6 +123,7 @@
                             </div>
                         </td>
                     </tr>
+                {{-- Mensaje que sale cuando la búsqueda no encuentra a nadie --}}
                 @empty
                     <tr><td colspan="9" class="vacio">No se encontraron alumnos.</td></tr>
                 @endforelse
@@ -121,12 +131,13 @@
         </table>
     </div>
 
+    {{-- Total de alumnos y botones para cambiar de página (15 por página) --}}
     <div class="pie-tabla">
         <span>Mostrando {{ $alumnos->count() }} de {{ $alumnos->total() }} alumnos</span>
         <x-paginacion :paginador="$alumnos" />
     </div>
 
-    {{-- Confirmación de baja --}}
+    {{-- Ventana para confirmar la baja. Avisa que el alumno perderá el acceso y saldrá de su grupo actual, pero que su historial y sus calificaciones se conservan. La baja no borra nada: se puede reactivar --}}
     <div class="modal-fondo" x-show="modal === 'baja'" x-cloak role="dialog" aria-modal="true">
         <div class="modal" @click.outside="modal = null">
             <h2>Dar de baja alumno</h2>
@@ -145,7 +156,7 @@
         </div>
     </div>
 
-    {{-- Reactivación: el semestre no se actualiza solo, se confirma o corrige aquí --}}
+    {{-- Ventana para reactivar a un alumno dado de baja. El semestre no avanza solo: aquí se confirma o se corrige y, si queda en 5.º o 6.º, también hay que elegir la especialidad. El alumno queda sin grupo; se le asigna después --}}
     <div class="modal-fondo" x-show="modal === 'reactivar'" x-cloak role="dialog" aria-modal="true">
         <div class="modal" @click.outside="modal = null">
             <h2>Reactivar alumno</h2>
@@ -162,6 +173,7 @@
                         @endfor
                     </select>
                 </div>
+                {{-- La especialidad solo aparece si el semestre es 5 o 6 --}}
                 <div class="campo-grupo" x-show="requiereEspecialidad()">
                     <label class="etiqueta" for="reactivar_especialidad">Área de especialidad *</label>
                     <select class="entrada" id="reactivar_especialidad" name="id_especialidad" x-model="especialidad" :disabled="!requiereEspecialidad()">

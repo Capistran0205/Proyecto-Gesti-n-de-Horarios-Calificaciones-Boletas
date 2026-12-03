@@ -5,19 +5,24 @@ namespace App\Http\Requests\Concerns;
 use App\Models\Docente;
 use App\Models\User;
 
+// Reglas de validación que comparten registrar y modificar docentes.
+// Validar es revisar que los datos escritos sean correctos antes de guardarlos.
 /** Normalización, reglas y mensajes compartidos por el alta y la edición de docentes. */
 trait ValidaDocente
 {
     // Nombres sin espacios sobrantes, correo en minúsculas, CURP y RFC en mayúsculas.
     // Los estudios completamente vacíos (filas agregadas y no llenadas) se descartan.
+    // Se usa justo antes de validar: los datos limpios reemplazan a los que escribió la persona.
     protected function normalizarDocente(): array
     {
+        // Estudios: se limpia el texto de cada fila y se descartan las filas que quedaron totalmente vacías.
         $estudios = collect($this->input('estudios', []))
             ->filter(fn ($estudio) => is_array($estudio))
             ->map(fn ($estudio) => [
                 'descripcion' => $this->limpiarTexto($estudio['descripcion'] ?? ''),
                 'grado_estudio' => trim((string) ($estudio['grado_estudio'] ?? '')),
             ])
+            // Solo se quitan las filas totalmente vacías; las que están a medias se conservan para que la validación avise qué falta.
             ->reject(fn ($estudio) => $estudio['descripcion'] === '' && $estudio['grado_estudio'] === '')
             ->values()
             ->all();
@@ -33,30 +38,33 @@ trait ValidaDocente
         ];
     }
 
-    // Quita espacios de los extremos y colapsa los repetidos
+    // Quita los espacios del principio y del final, y deja un solo espacio entre palabras.
     protected function limpiarTexto($valor): string
     {
         return preg_replace('/\s+/u', ' ', trim((string) $valor));
     }
 
+    // Reglas que deben cumplir los datos del docente para poder guardarse (obligatorios, tamaño máximo y formato).
+    // Los formatos de nombre, CURP y RFC se escriben como listas porque contienen el símbolo "|".
     protected function reglasDocente(): array
     {
         return [
-            'nombre' => ['required', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA],
-            'apellido_pat' => ['required', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA],
-            'apellido_mat' => ['nullable', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA],
-            // La unicidad se revisa en ValidaDuplicadosDocente para avisar si el dato es de un docente de baja
-            'correo_electronico' => ['required', 'email', 'max:120'],
-            'curp' => ['required', 'regex:' . Docente::REGEX_CURP],
-            'rfc' => ['required', 'regex:' . Docente::REGEX_RFC],
-            'id_area_disciplinar' => ['required', 'integer', 'exists:area_disciplinar,id'],
-            'horas_plaza' => ['required', 'integer', 'between:' . Docente::HORAS_PLAZA_MINIMA . ',' . Docente::HORAS_TIEMPO_COMPLETO],
-            'estudios' => ['required', 'array', 'min:1', 'max:4'],
-            'estudios.*.descripcion' => ['required', 'string', 'max:120'],
-            'estudios.*.grado_estudio' => ['required', 'integer', 'between:1,5'],
+            'nombre' => ['required', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA], // Obligatorio, máximo 60 caracteres, solo letras y espacios
+            'apellido_pat' => ['required', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA], // Obligatorio, mismas reglas que el nombre
+            'apellido_mat' => ['nullable', 'string', 'max:60', 'regex:' . User::REGEX_NOMBRE_PERSONA], // Opcional; si se escribe, mismas reglas que el nombre
+            // Que no esté repetido (número de empleado, correo, CURP y RFC) se revisa en ValidaDuplicadosDocente, para poder avisar si el dato es de un docente dado de baja.
+            'correo_electronico' => ['required', 'email', 'max:120'], // Obligatorio y con forma de correo (por ejemplo, nombre@escuela.mx)
+            'curp' => ['required', 'regex:' . Docente::REGEX_CURP], // Obligatoria y con el formato oficial de 18 caracteres
+            'rfc' => ['required', 'regex:' . Docente::REGEX_RFC], // Obligatorio y con el formato de 13 caracteres
+            'id_area_disciplinar' => ['required', 'integer', 'exists:area_disciplinar,id'], // Obligatoria y debe ser un área disciplinar que exista en el catálogo
+            'horas_plaza' => ['required', 'integer', 'between:' . Docente::HORAS_PLAZA_MINIMA . ',' . Docente::HORAS_TIEMPO_COMPLETO], // Obligatorias: un número entero entre 2 y 40 (40 es tiempo completo)
+            'estudios' => ['required', 'array', 'min:1', 'max:4'], // Debe haber de 1 a 4 estudios
+            'estudios.*.descripcion' => ['required', 'string', 'max:120'], // Cada estudio lleva su descripción (máximo 120 caracteres)
+            'estudios.*.grado_estudio' => ['required', 'integer', 'between:1,5'], // y su grado, del 1 al 5 (TSU, Licenciatura, Especialidad, Maestría o Doctorado)
         ];
     }
-
+    // Textos que se muestran cuando un dato no cumple una regla (cada mensaje explica qué hay que corregir).
+    // La clave dice el campo y la regla; ".*" aplica a cada fila de estudios.
     protected function mensajesDocente(): array
     {
         return [

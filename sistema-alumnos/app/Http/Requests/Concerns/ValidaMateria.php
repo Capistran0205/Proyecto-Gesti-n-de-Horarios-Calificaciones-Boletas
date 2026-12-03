@@ -6,18 +6,23 @@ use App\Models\Materia;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Validation\Rules\Unique;
 
+// Reglas de validación que comparten registrar y modificar materias.
+// Validar es revisar que los datos escritos sean correctos antes de guardarlos.
 /** Reglas y mensajes compartidos por el alta y la edición de materias. */
 trait ValidaMateria
 {
-    // Nombre sin espacios sobrantes (sin restricción de caracteres), clave en mayúsculas
-    // y especialidad vacía cuando la materia es de tronco común
+    // Limpia los datos antes de revisarlos: quita espacios de más del nombre, pone la clave en mayúsculas
+    // y deja la especialidad vacía si la materia es de tronco común.
     protected function normalizarMateria(): void
     {
         $datos = [
+            // Quita los espacios del principio y del final, y deja un solo espacio entre palabras
             'nombre' => preg_replace('/\s+/u', ' ', trim((string) $this->input('nombre'))),
+            // La clave se pasa a mayúsculas antes de revisar si está repetida: así se compara igual que como se guarda
             'clave' => mb_strtoupper(trim((string) $this->input('clave'))),
         ];
-
+        // Una materia de tronco común nunca lleva especialidad (la base de datos también lo exige): si llega una, se descarta.
+        // Si la especialidad llega vacía, se deja en blanco (null).
         if ((string) $this->input('tipo') === (string) Materia::TIPO_TRONCO_COMUN) {
             $datos['id_especialidad'] = null;
         } elseif ($this->input('id_especialidad') === '') {
@@ -27,15 +32,18 @@ trait ValidaMateria
         $this->merge($datos);
     }
 
+    // Reglas que deben cumplir los datos de la materia (obligatorios, tamaño máximo y formato). Cada formulario manda la regla de "clave no repetida";
+    // al modificar, esa regla ya excluye a la propia materia.
     protected function reglasMateria(Unique $claveUnica): array
     {
         return [
-            'nombre' => ['required', 'string', 'max:120'],
-            'clave' => ['required', 'string', 'max:20', $claveUnica],
-            'horas_semana' => ['required', 'integer', 'between:1,10'],
-            'tipo' => ['required', 'integer', 'in:' . Materia::TIPO_TRONCO_COMUN . ',' . Materia::TIPO_ESPECIALIDAD],
-            'semestre' => ['required', 'integer', 'between:1,6'],
-            'id_area_disciplinar' => ['required', 'integer', 'exists:area_disciplinar,id'],
+            'nombre' => ['required', 'string', 'max:120'], // Obligatorio, máximo 120 caracteres
+            'clave' => ['required', 'string', 'max:20', $claveUnica], // Obligatoria, máximo 20 caracteres y que no esté repetida
+            'horas_semana' => ['required', 'integer', 'between:1,10'], // Obligatorias: un número entero entre 1 y 10
+            'tipo' => ['required', 'integer', 'in:' . Materia::TIPO_TRONCO_COMUN . ',' . Materia::TIPO_ESPECIALIDAD], // Obligatorio: tronco común o especialidad
+            'semestre' => ['required', 'integer', 'between:1,6'], // Obligatorio: del 1 al 6
+            'id_area_disciplinar' => ['required', 'integer', 'exists:area_disciplinar,id'], // Obligatoria y debe existir en el catálogo
+            // Especialidad: obligatoria si la materia es de especialidad, no permitida si es de tronco común, y debe existir en el catálogo.
             'id_especialidad' => [
                 'nullable',
                 'required_if:tipo,' . Materia::TIPO_ESPECIALIDAD,
@@ -46,33 +54,38 @@ trait ValidaMateria
         ];
     }
 
-    // Reglas que dependen de varios campos. $idActual excluye a la materia que se edita.
+    // Reglas que dependen de varios campos a la vez. $idActual es la materia que se está modificando,
+    // para que no se compare contra sí misma (vale null al registrar una nueva).
     protected function validarMateria(Validator $validador, ?int $idActual): void
     {
+        // Esta revisión corre después de las demás reglas, aunque alguna haya fallado.
         $validador->after(function (Validator $validador) use ($idActual) {
             $errores = $validador->errors();
             $datos = $validador->getData();
 
-            // Las materias de especialidad solo existen en 5.º y 6.º (mismo CHECK que el esquema)
+            // Cada comprobación se omite si alguno de los campos que usa ya tiene un error de formato (primero se corrige ese).
+            // Regla: las materias de especialidad solo existen en 5.º y 6.º semestre (la base de datos también lo exige).
             if (! $errores->hasAny(['tipo', 'semestre'])
                 && (int) $datos['tipo'] === Materia::TIPO_ESPECIALIDAD && (int) $datos['semestre'] < 5) {
                 $errores->add('semestre', 'Las materias de especialidad solo existen en 5.º y 6.º semestre.');
             }
 
-            // El nombre no se repite dentro del mismo semestre (sin distinguir mayúsculas; cuenta también las de baja)
+            // Regla: el nombre no puede repetirse dentro del mismo semestre. No importan las mayúsculas y también cuentan las materias dadas de baja.
             if (! $errores->hasAny(['nombre', 'semestre'])) {
+                // Se pasa todo a minúsculas para comparar sin distinguir mayúsculas de minúsculas.
                 $repetida = Materia::where('semestre', (int) $datos['semestre'])
                     ->whereRaw('lower(nombre) = ?', [mb_strtolower($datos['nombre'])])
                     ->when($idActual, fn ($consulta) => $consulta->where('id', '!=', $idActual))
                     ->first();
 
+                // Si ya existe otra materia con ese nombre en el semestre, se avisa cuál es.
                 if ($repetida) {
                     $errores->add('nombre', "Ya existe una materia llamada «{$repetida->nombre}» en el semestre {$repetida->semestre}.");
                 }
             }
         });
     }
-
+    // Textos que se muestran cuando un dato no cumple una regla (cada mensaje explica qué hay que corregir).
     protected function mensajesMateria(): array
     {
         return [

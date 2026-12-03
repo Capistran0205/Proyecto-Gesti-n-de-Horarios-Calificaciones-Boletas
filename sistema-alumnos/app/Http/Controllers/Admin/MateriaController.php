@@ -22,8 +22,10 @@ use Illuminate\Support\Facades\Log;
  */
 class MateriaController extends Controller
 {
-    private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, avisa al responsable del sistema.';
+    // Mensaje genérico
+    private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, consulte a su médico.';
 
+    // Función para consultar las materias con página de 15 registros
     public function index(Request $request)
     {
         $buscar = trim((string) $request->query('buscar'));
@@ -40,9 +42,9 @@ class MateriaController extends Controller
             ->when(in_array($tipo, ['1', '2'], true), fn ($consulta) => $consulta->where('tipo', (int) $tipo))
             ->when(in_array($estado, ['0', '1'], true), fn ($consulta) => $consulta->where('estado', (int) $estado))
             ->orderBy('semestre')
-            ->orderBy('nombre')
-            ->paginate(15)
-            ->withQueryString();
+            ->orderBy('nombre') // Ordena por semestre y nombre
+            ->paginate(15) // Aplicar paginación
+            ->withQueryString(); // conserva búsqueda y filtros al cambiar de página
 
         return view('admin.materias.index', [
             'materias' => $materias,
@@ -54,21 +56,25 @@ class MateriaController extends Controller
             'estados' => Materia::ESTADOS,
         ]);
     }
-
+    // Función para cargar los catalogos de Especialidad y Area disciplinar del formulario en la vista
     public function create()
     {
         return view('admin.materias.create', $this->catalogosParaFormulario());
     }
-
+    // Función para guardar la materia en la base de datos
     public function store(StoreMateriaRequest $request): RedirectResponse
     {
+        // El Form Request ya validó; validated() devuelve solo los campos permitidos
         $datos = $request->validated();
+        // Tronco común no trae especialidad por lo tanto se asigna null
         $datos['id_especialidad'] = $datos['id_especialidad'] ?? null;
+        // Toma materia nueva se registra activa en la base de datos; el estado no viene del formulario
         $datos['estado'] = Materia::ESTADO_ACTIVA;
 
         try {
             $materia = Materia::create($datos);
         } catch (QueryException $error) {
+            // Se captura la falla
             return $this->falloDeBaseDeDatos('registrar materia', $error)->withInput();
         }
 
@@ -76,14 +82,15 @@ class MateriaController extends Controller
             ->route('admin.materias.index')
             ->with('exito', "La materia {$materia->nombre} ({$materia->clave}) se registró correctamente.");
     }
-
+    // Función para consultar las materias registradas
     public function show(Materia $materia)
     {
-        return view('admin.materias.show', ['materia' => $materia->load(['areaDisciplinar', 'especialidad'])]);
+        return view('admin.materias.show', ['materia' => $materia->load(['areaDisciplinar', 'especialidad'])]); // Se contemplan las relaciones con las tablas AreaDisciplinar y Especialidad
     }
-
+    // Función para consultar y mostrar los datos actuales de la materia a modificar
     public function edit(Materia $materia)
     {
+        // Una materia dada de baja no se edita
         if ($materia->estado === Materia::ESTADO_BAJA) {
             return $this->materiaDeBaja();
         }

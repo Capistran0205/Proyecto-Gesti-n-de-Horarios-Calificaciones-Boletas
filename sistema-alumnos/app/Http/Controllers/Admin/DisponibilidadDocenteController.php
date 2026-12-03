@@ -18,12 +18,13 @@ use Illuminate\Support\Facades\Log;
  */
 class DisponibilidadDocenteController extends Controller
 {
-    private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, avisa al responsable del sistema.';
+    // Mensaje genérico
+    private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, consulte a su médico.';
 
     public function edit(User $docente)
     {
         $this->validarDocente($docente);
-
+        // Si el docente está de baja o tiene clases, regresa al listado con el motivo
         if ($respuesta = $this->noSePuedeModificar($docente)) {
             return $respuesta;
         }
@@ -45,6 +46,7 @@ class DisponibilidadDocenteController extends Controller
         }
 
         try {
+            // Reemplaza todo el JSON; el Request convierte los rangos a bloques (enteros) por día
             $docente->docente->update(['disponibilidad' => $request->disponibilidadNormalizada()]);
         } catch (QueryException $error) {
             Log::error('Error al guardar la disponibilidad del docente', ['detalle' => $error->errorInfo[2] ?? $error->getCode()]);
@@ -56,8 +58,8 @@ class DisponibilidadDocenteController extends Controller
             ->route('admin.docentes.index')
             ->with('exito', "La disponibilidad de {$docente->nombre_completo} se guardó correctamente.");
     }
-
     // Un docente de baja no se modifica; uno con horario asignado en el periodo vigente tampoco su disponibilidad
+    // Devuelve la redirección con el motivo, o null si sí se puede modificar
     private function noSePuedeModificar(User $docente): ?RedirectResponse
     {
         if ($docente->estado === User::ESTADO_BAJA) {
@@ -65,6 +67,7 @@ class DisponibilidadDocenteController extends Controller
                 ->with('error', 'El docente está de baja. Reactívalo para poder modificarlo.');
         }
 
+        // Sin periodo vigente (null) no hay clases que revisar y se permite editar
         if ($docente->docente->tieneClasesEnPeriodo(PeriodoEscolar::vigente()?->id)) {
             return redirect()->route('admin.docentes.index')
                 ->with('error', 'No se puede modificar la disponibilidad mientras el docente tenga horario asignado.');
@@ -83,7 +86,7 @@ class DisponibilidadDocenteController extends Controller
             'fin' => $bloques[array_key_last($bloques)]['fin'],
         ];
     }
-
+    // El {docente} de la ruta debe ser un usuario docente con su registro en la tabla hija (si no, 404)
     private function validarDocente(User $usuario): void
     {
         if ((int) $usuario->rol !== User::ROL_DOCENTE || ! $usuario->docente) {

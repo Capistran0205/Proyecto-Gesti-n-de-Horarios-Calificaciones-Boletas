@@ -1,9 +1,14 @@
 @extends('layouts.panel')
 
+{{-- Menú principal de cada rol: muestra como tarjetas las opciones a las que puede entrar quien inició sesión. --}}
+{{-- Las opciones se definen más abajo, en la lista $opciones; para agregar una, basta con añadirla al rol que corresponda. --}}
 @php
+    // Usuario que inició sesión.
     $usuario = auth()->user();
 
-    // [título, descripción, ruta (null = aún no disponible)]
+    // Opciones del menú según el rol de quien entró (0 SuperUsuario, 1 Administrador, 2 Docente, 3 Alumno).
+    // Cada opción lleva tres datos: título, descripción y la dirección a la que entra.
+    // Si la dirección está vacía (null), la opción todavía no está disponible y su botón sale desactivado.
     $opciones = match ($usuario->rol) {
         0 => [
             ['Administradores', 'Registrar, consultar, modificar y dar de baja administradores.', route('superusuario.administradores.index')],
@@ -23,23 +28,28 @@
         3 => [
             ['Mi horario', 'Consultar el horario de tu grupo: materia, docente y aula de cada clase.', route('alumno.horario.index')],
         ],
+        // Cualquier otro rol no tiene opciones.
         default => [],
     };
 @endphp
 
+{{-- Título de la pestaña del navegador: "Panel" y el nombre del rol (por ejemplo, Panel Docente). --}}
 @section('titulo', 'Panel ' . $usuario->nombreRol())
 
 @section('contenido')
+    {{-- Si el rol tiene opciones, se muestran como tarjetas; si no, solo se muestra un mensaje. --}}
     @if (count($opciones) > 0)
         <p class="migas">Panel {{ $usuario->nombreRol() }}</p>
         <h1>Menú principal</h1>
         <p class="texto">Selecciona una opción para continuar.</p>
 
         <div class="tarjetas">
+            {{-- Una tarjeta por cada opción del menú. --}}
             @foreach ($opciones as [$titulo, $descripcion, $ruta])
                 <section class="opcion">
                     <h2>{{ $titulo }}</h2>
                     <p>{{ $descripcion }}</p>
+                    {{-- Con dirección: el botón entra a la opción. Sin dirección (todavía no disponible): el botón aparece desactivado. --}}
                     @if ($ruta)
                         <a href="{{ $ruta }}" class="boton-oscuro">Entrar</a>
                     @else
@@ -49,6 +59,7 @@
             @endforeach
         </div>
     @else
+        {{-- Rol sin opciones: solo se muestra un mensaje con el nombre de su interfaz. --}}
         <div class="mensaje-central">
             <h2>Esta es la interfaz del {{ strtolower($usuario->nombreRol()) }}</h2>
         </div>

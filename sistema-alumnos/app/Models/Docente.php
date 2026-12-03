@@ -9,16 +9,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
+// Clase para representar el Docente dentro del sistema y el acceso a datos en el Docker
 class Docente extends Model
 {
     // Mismas expresiones que los CHECK del esquema (una sola definición, la del administrador)
     public const REGEX_CURP = Administrador::REGEX_CURP;
     public const REGEX_RFC = Administrador::REGEX_RFC;
-
+    // Constantes para indicar el tiempo máximo y mínimo de plaza del docente
     public const HORAS_TIEMPO_COMPLETO = 40;
     public const HORAS_PLAZA_MINIMA = 2;
 
-    protected $table = 'docente';
+    protected $table = 'docente'; // Tabla de postgre
 
     protected $primaryKey = 'id_docente';
 
@@ -26,17 +27,17 @@ class Docente extends Model
 
     public $timestamps = false;
 
+    // Columnas de la tabla para llenado
     protected $fillable = ['id_docente', 'id_area_disciplinar', 'curp', 'rfc', 'disponibilidad', 'horas_plaza'];
-
     protected function casts(): array
     {
         return [
             'id_area_disciplinar' => 'integer',
             'horas_plaza' => 'integer',
-            'disponibilidad' => 'array',
+            'disponibilidad' => 'array', // Representación de la columna JSONB: se lee y se guarda como arreglo de PHP
         ];
     }
-
+    // Cuenta de acceso del docente
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_docente');
@@ -46,7 +47,7 @@ class Docente extends Model
     {
         return $this->belongsTo(AreaDisciplinar::class, 'id_area_disciplinar');
     }
-
+    // Estudios asociados con el docente
     public function estudios(): HasMany
     {
         return $this->hasMany(DocenteEstudio::class, 'id_docente', 'id_docente');
@@ -96,7 +97,7 @@ class Docente extends Model
     }
 
     /**
-     * Grupos donde imparte en el periodo (HU-10), por nombre: id, nombre ("3°A"), alumnos activos inscritos
+     * Función para obtener Grupos donde imparte en el periodo (HU-10), por nombre: id, nombre ("3°A"), alumnos activos inscritos
      * y las materias que da en cada uno (clave, nombre y horas a la semana).
      */
     public function gruposDelPeriodo(int $idPeriodo): array
@@ -115,7 +116,8 @@ class Docente extends Model
             ->groupBy('d.id_grupo')
             ->selectRaw('d.id_grupo, count(*) as total')
             ->pluck('total', 'id_grupo');
-
+        
+        // Se agrupan las clases por grupo y, dentro de cada uno, por materia
         return $clases->groupBy('id_grupo')
             ->map(fn ($filas, $idGrupo) => [
                 'id' => (int) $idGrupo,
@@ -136,7 +138,7 @@ class Docente extends Model
             ->all();
     }
 
-    // ¿Tiene al menos una clase en ese grupo del periodo? Es la condición para que el docente vea el grupo y sus alumnos
+    // Función para para obtener al menos una clase en ese grupo del periodo. Es la condición para que el docente vea el grupo y sus alumnos
     public function imparteEnGrupo(int $idGrupo, int $idPeriodo): bool
     {
         return DB::table('vw_horario_docente')
@@ -145,7 +147,7 @@ class Docente extends Model
             ->where('id_grupo', $idGrupo)
             ->exists();
     }
-
+    // Plaza de tiempo completo: 40 horas (el límite de 3 materias distintas se revisa en el horario
     public function esTiempoCompleto(): bool
     {
         return $this->horas_plaza === self::HORAS_TIEMPO_COMPLETO;
@@ -158,6 +160,7 @@ class Docente extends Model
     }
 
     // Una disponibilidad NULL (docente sin captura) equivale a no tener ningún bloque disponible
+    // La disponibilidad se guarda como número y no como texto 1:[1,2,3,]
     public function estaDisponible(int $dia, int $bloque): bool
     {
         $bloques = $this->disponibilidad[(string) $dia] ?? [];
@@ -166,6 +169,7 @@ class Docente extends Model
     }
 
     // Bloques de clase (1-7) que quedan completamente dentro del rango "Desde-Hasta" (p. ej. "15:00" a "21:20")
+    // Las horas se comparan como texto: funciona porque tiene formato de 24 HH:MM con cero a la izquierda
     public static function bloquesDelRango(string $desde, string $hasta): array
     {
         $bloques = [];
@@ -235,7 +239,7 @@ class Docente extends Model
 
         return implode(' | ', $partes);
     }
-
+    // Función para crear los días de la semana "Lunes" a "Viernes", (3 o más seguidos), "Lun y Mié" (dos) o "Lun, Mié, Vie"
     private static function textoDeDias(array $dias): string
     {
         $cortos = config('horario.dias_cortos');
@@ -253,7 +257,7 @@ class Docente extends Model
         return implode(', ', array_map(fn ($dia) => $cortos[$dia], $dias));
     }
 
-    // ¿Tiene clases en el horario de ese periodo? (consulta directa: el modelo de clases llega con los horarios)
+    // Función para obtener las clases en el horario de ese periodo (consulta directa: el modelo de clases llega con los horarios)
     public function tieneClasesEnPeriodo(?int $idPeriodo): bool
     {
         if ($idPeriodo === null) {

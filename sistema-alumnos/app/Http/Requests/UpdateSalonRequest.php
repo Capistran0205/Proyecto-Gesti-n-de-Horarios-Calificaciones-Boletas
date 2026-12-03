@@ -6,8 +6,10 @@ use App\Models\Salon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+// Revisa los datos del formulario "Modificar aula": nombre o número (descripción), edificio y tipo.
 class UpdateSalonRequest extends FormRequest
 {
+    // Antes de validar se quitan los espacios del principio y del final, y se deja un solo espacio entre palabras.
     protected function prepareForValidation(): void
     {
         $this->merge([
@@ -18,19 +20,21 @@ class UpdateSalonRequest extends FormRequest
 
     public function rules(): array
     {
-        // {salon} de la ruta ya viene resuelto como modelo: el aula no choca consigo misma
+        // Se toma el número del aula que se modifica, para que no choque consigo misma al revisar si el nombre está repetido.
         $idSalon = $this->route('salon')->id;
 
         return [
+            // La descripción es obligatoria (máximo 40 caracteres) y no puede repetirse dentro del mismo edificio, sin contar la propia aula.
             'descripcion' => [
                 'required', 'string', 'max:40',
                 Rule::unique('salon', 'descripcion')->where('edificio', $this->input('edificio'))->ignore($idSalon),
             ],
-            'edificio' => ['required', 'string', 'max:20'],
-            'tipo' => ['required', 'integer', Rule::in(array_keys(Salon::TIPOS))],
+            'edificio' => ['required', 'string', 'max:20'], // Obligatorio, máximo 20 caracteres
+            'tipo' => ['required', 'integer', Rule::in(array_keys(Salon::TIPOS))], // Obligatorio y debe ser uno de los tipos de aula (normal o especial)
         ];
     }
 
+    // Avisos en español para cada dato que no cumpla una regla.
     public function messages(): array
     {
         return [

@@ -12,7 +12,9 @@ use App\Http\Controllers\Admin\MateriaController;
 use App\Http\Controllers\Admin\PeriodoEscolarController;
 use App\Http\Controllers\Admin\SalonController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\Alumno\BoletaController;
 use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController;
+use App\Http\Controllers\Alumno\MisCalificacionesController;
 use App\Http\Controllers\CambioContrasenaController;
 use App\Http\Controllers\Docente\MiHorarioController;
 use App\Http\Controllers\PasswordRecoveryController;
@@ -185,6 +187,11 @@ Route::middleware('auth')->group(function () {
         // Módulo 10: consultas del alumno (HU-12), solo lectura
         Route::middleware('rol:3')->prefix('alumno')->name('alumno.')->group(function () {
             Route::get('horario', [MiHorarioAlumnoController::class, 'index'])->name('horario.index');
+            Route::get('calificaciones', [MisCalificacionesController::class, 'index'])->name('calificaciones.index'); // HU-13
+
+            // Módulo 11: boleta final de semestre en PDF (HU-14)
+            Route::get('boleta', [BoletaController::class, 'index'])->name('boleta.index');
+            Route::get('boleta/descargar', [BoletaController::class, 'descargar'])->name('boleta.descargar');
         });
     });
 });

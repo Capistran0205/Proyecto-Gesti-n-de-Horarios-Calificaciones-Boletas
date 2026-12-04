@@ -26,7 +26,7 @@ class UpdatePeriodoRequest extends FormRequest
         $idPeriodo = $this->route('periodo')->id;
 
         return [
-            'nombre' => ['required', 'string', 'max:40', 'regex:' . PeriodoEscolar::regexNombre(), Rule::unique('periodo_escolar', 'nombre')->ignore($idPeriodo)], // Obligatorio, máximo 40 caracteres, con el formato "Mes Año - Mes Año" y no repetido en otro periodo
+            'nombre' => ['required', 'string', 'max:40', 'regex:' . PeriodoEscolar::regexNombre(), Rule::unique('periodo_escolar', 'nombre')->ignore($idPeriodo)], // Obligatorio, máximo 40 caracteres, con un formato válido (por ejemplo, Enero2026-Julio2026, Ene26-Jul26 o 26-27) y no repetido en otro periodo
             'fecha_inicio' => ['required', 'date_format:Y-m-d'], // Obligatoria, con formato año-mes-día (por ejemplo, 2026-01-12)
             'fecha_fin' => ['required', 'date_format:Y-m-d', 'after:fecha_inicio'], // Obligatoria, con el mismo formato y posterior a la fecha de inicio
         ];

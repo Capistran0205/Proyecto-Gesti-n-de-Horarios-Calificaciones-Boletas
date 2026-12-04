@@ -10,21 +10,23 @@ use Illuminate\Contracts\Validation\Validator;
 /** Reglas y mensajes compartidos por el alta y la edición de periodos escolares. */
 trait ValidaPeriodoEscolar
 {
-    // Limpia el nombre del periodo para que tenga el formato "Mes Año - Mes Año" (por ejemplo, "Enero 2026 - Junio 2026"):
-    // cambia los guiones largos por un guion normal, deja un solo espacio entre palabras y pone cada mes con inicial mayúscula.
+    // Limpia el nombre del periodo para que tenga el formato correcto (por ejemplo, "Enero2026-Julio2026", "Ene26-Jul26" o "26-27"):
+    // cambia los guiones largos por un guion normal, quita todos los espacios (así también se acepta "Enero 2026 - Julio 2026")
+    // y pone cada mes con inicial mayúscula y lo demás en minúscula.
     protected function normalizarNombrePeriodo(): void
     {
         // Nombre sin espacios al principio ni al final.
         $nombre = trim((string) $this->input('nombre'));
-        // Cualquier tipo de guion (corto o largo) queda como " - ", con un espacio a cada lado.
-        $nombre = preg_replace('/\s*[-–—]\s*/u', ' - ', $nombre);
-        // Los espacios repetidos se juntan en uno solo.
-        $nombre = preg_replace('/\s+/u', ' ', $nombre);
+        // Cualquier tipo de guion (corto o largo) queda como un guion normal.
+        $nombre = preg_replace('/[-–—]/u', '-', $nombre);
+        // Se quitan todos los espacios: el formato correcto no lleva ninguno.
+        $nombre = preg_replace('/\s+/u', '', $nombre);
+        // Cada mes queda con inicial mayúscula y el resto en minúscula (así "AGOSTO26" o "ago26" quedan "Agosto26" y "Ago26").
+        $nombre = preg_replace_callback('/\p{L}+/u', fn ($mes) => mb_convert_case(mb_strtolower($mes[0]), MB_CASE_TITLE), $nombre);
 
         // Los datos limpios reemplazan a los que escribió la persona.
         $this->merge([
-            // Todo se pasa a minúsculas y luego cada palabra lleva inicial mayúscula (así los meses quedan "Enero", "Junio"...).
-            'nombre' => mb_convert_case(mb_strtolower($nombre), MB_CASE_TITLE),
+            'nombre' => $nombre,
             'fecha_inicio' => trim((string) $this->input('fecha_inicio')),
             'fecha_fin' => trim((string) $this->input('fecha_fin')),
         ]);
@@ -47,9 +49,10 @@ trait ValidaPeriodoEscolar
                 ->when($idActual, fn ($consulta) => $consulta->where('id', '!=', $idActual))
                 ->first();
 
-            // Si lo encuentra, avisa con qué periodo se empalma y en qué fechas.
+            // Si lo encuentra, avisa con qué periodo se empalma y en qué fechas. Este aviso no es de un solo campo, por eso lleva su propia clave ("traslape"):
+            // la pantalla lo muestra en un recuadro debajo de las dos fechas.
             if ($otro) {
-                $validador->errors()->add('fecha_inicio', "Las fechas se traslapan con el periodo {$otro->nombre} ({$otro->fecha_inicio->format('d/m/Y')} al {$otro->fecha_fin->format('d/m/Y')}).");
+                $validador->errors()->add('traslape', "Las fechas se traslapan con «{$otro->nombre}» ({$otro->rango_texto}). Los periodos no pueden cruzarse.");
             }
         });
     }
@@ -60,7 +63,7 @@ trait ValidaPeriodoEscolar
         return [
             'nombre.required' => 'Escribe el nombre del periodo.',
             'nombre.max' => 'El nombre no puede pasar de 40 caracteres.',
-            'nombre.regex' => 'El nombre debe tener el formato "Mes Año - Mes Año", por ejemplo: Enero 2026 - Junio 2026.',
+            'nombre.regex' => 'El nombre no tiene un formato válido. Escribe el mes (completo o sus 3 primeras letras) y el año (4 dígitos o los 2 últimos) de cada lado del guion, por ejemplo Enero2026-Julio2026 o Ene26-Jul26. También se acepta solo el año con 2 dígitos, por ejemplo 26-27.',
             'nombre.unique' => 'Ya existe un periodo con ese nombre.',
             'fecha_inicio.required' => 'Selecciona la fecha de inicio.',
             'fecha_inicio.date_format' => 'La fecha de inicio no es válida.',

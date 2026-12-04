@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // Aula (salón) de la escuela. Sirve para indicar dónde se da cada clase del horario.
 // Las aulas no se eliminan ni se dan de baja: solo se registran y se editan.
@@ -17,6 +18,12 @@ class Salon extends Model
     public const TIPOS = [
         self::TIPO_NORMAL => 'Aula normal',
         self::TIPO_ESPECIAL => 'Aula especial',
+    ];
+
+    // Nombre corto de cada tipo, para etiquetas y opciones ("Normal", "Especial")
+    public const TIPOS_CORTOS = [
+        self::TIPO_NORMAL => 'Normal',
+        self::TIPO_ESPECIAL => 'Especial',
     ];
 
     // Tabla de la base de datos donde se guardan las aulas
@@ -40,6 +47,27 @@ class Salon extends Model
     public function getTipoTextoAttribute(): string
     {
         return self::TIPOS[$this->tipo] ?? 'Sin tipo';
+    }
+
+    // Da el tipo en una sola palabra ("Normal" o "Especial"). Se usa en las etiquetas de las pantallas: $salon->tipo_corto
+    public function getTipoCortoAttribute(): string
+    {
+        return self::TIPOS_CORTOS[$this->tipo] ?? 'Sin tipo';
+    }
+
+    // Clases de horario (de cualquier grupo y periodo) que usan esta aula
+    public function clases(): HasMany
+    {
+        return $this->hasMany(DetalleHorarioGrupo::class, 'id_salon');
+    }
+
+    // Edificios o zonas que se pueden elegir en el formulario: los de config/edificios.php y, además, cualquiera que ya tenga aulas registradas
+    // (así una aula existente en un edificio fuera de la lista no se queda sin poder editarse).
+    public static function edificios(): array
+    {
+        $registrados = self::query()->distinct()->orderBy('edificio')->pluck('edificio')->all();
+
+        return array_values(array_unique(array_merge(config('edificios', []), $registrados)));
     }
 
     // Filtro para el buscador de aulas: busca el texto en el nombre del aula o en el edificio, sin importar mayúsculas o minúsculas

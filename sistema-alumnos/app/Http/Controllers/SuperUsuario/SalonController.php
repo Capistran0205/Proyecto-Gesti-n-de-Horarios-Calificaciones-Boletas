@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Admin;
+namespace App\Http\Controllers\SuperUsuario;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSalonRequest;
@@ -11,18 +11,19 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
-// Este archivo controla lo que el administrador hace con las aulas: ver la lista, registrar una nueva y modificarla.
+// Este archivo controla lo que el SuperUsuario hace con las aulas: ver la lista, registrar una nueva y modificarla.
 /**
- * Gestión de aulas (incluidas las especiales). Solo el Administrador (rol 1).
- * Las aulas no se dan de baja: únicamente se registran y se editan.
+ * Gestión de aulas (incluidas las especiales). Solo el SuperUsuario (rol 0).
+ * Las aulas no se dan de baja ni se eliminan: únicamente se registran y se editan.
  *
- * Mensajes para la ventana emergente genérica de la vista:
- *   session('exito') y session('error'); los errores de validación llegan en $errors.
+ * Mensajes para las ventanas de la vista:
+ *   session('aula_registrada') (ventana "Aula registrada" al dar de alta), session('exito') (al modificar) y session('error');
+ *   los errores de validación llegan en $errors y se muestran debajo de cada campo.
  */
 class SalonController extends Controller
 {
     // Mensaje general que se muestra cuando algo falla al guardar. El detalle del error se guarda aparte, en el registro del sistema.
-    private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, avisa al responsable del sistema.';
+    private const MENSAJE_ERROR = 'Ocurrió un problema al guardar. Revisa los datos e inténtalo de nuevo.';
 
     // Lista de aulas con buscador y filtro por tipo, con 15 por página.
     public function index(Request $request)
@@ -33,6 +34,8 @@ class SalonController extends Controller
 
         // Se arma la consulta paso a paso: cada filtro solo se aplica si la persona lo eligió.
         $aulas = Salon::query()
+            // Cuántas clases de horario usan cada aula (columna "Uso en horarios").
+            ->withCount('clases')
             // Búsqueda por nombre del aula o por edificio.
             ->when($buscar !== '', fn ($consulta) => $consulta->buscar($buscar))
             // Filtro por tipo de aula (normal o especial).
@@ -44,18 +47,18 @@ class SalonController extends Controller
             ->withQueryString();
 
         // Se envía a la pantalla la lista de aulas y lo necesario para mostrarla.
-        return view('admin.aulas.index', [
+        return view('superusuario.aulas.index', [
             'aulas' => $aulas,
             'buscar' => $buscar,
             'tipo' => $tipo,
-            'tipos' => Salon::TIPOS,
+            'tipos' => Salon::TIPOS_CORTOS,
         ]);
     }
 
-    // Muestra el formulario para registrar un aula nueva, con los tipos de aula para elegir.
+    // Muestra el formulario para registrar un aula nueva, con los edificios y los tipos de aula para elegir.
     public function create()
     {
-        return view('admin.aulas.create', ['tipos' => Salon::TIPOS]);
+        return view('superusuario.aulas.create', ['edificios' => Salon::edificios(), 'tipos' => Salon::TIPOS_CORTOS]);
     }
 
     // Guarda un aula nueva. Los datos ya vienen revisados por StoreSalonRequest.
@@ -68,15 +71,25 @@ class SalonController extends Controller
             return $this->falloDeBaseDeDatos('registrar aula', $error)->withInput();
         }
 
+        // Se regresa al formulario (ya vacío) con los datos del aula para mostrar la ventana "Aula registrada", que lleva al listado.
         return redirect()
-            ->route('admin.aulas.index')
-            ->with('exito', "El aula {$aula->descripcion} del edificio {$aula->edificio} se registró correctamente.");
+            ->route('superusuario.aulas.create')
+            ->with('aula_registrada', [
+                'descripcion' => $aula->descripcion,
+                'edificio' => $aula->edificio,
+                'tipo' => mb_strtolower($aula->tipo_corto),
+            ]);
     }
 
-    // Muestra el formulario para modificar un aula que ya está registrada.
+    // Muestra el formulario para modificar un aula ya registrada. Se envía también cuántas clases de horario la usan, para la advertencia y la confirmación.
     public function edit(Salon $salon)
     {
-        return view('admin.aulas.edit', ['salon' => $salon, 'tipos' => Salon::TIPOS]);
+        return view('superusuario.aulas.edit', [
+            'salon' => $salon,
+            'clases' => $salon->clases()->count(),
+            'edificios' => Salon::edificios(),
+            'tipos' => Salon::TIPOS_CORTOS,
+        ]);
     }
 
     // Guarda los cambios de un aula. Los datos ya vienen revisados por UpdateSalonRequest.
@@ -90,7 +103,7 @@ class SalonController extends Controller
         }
 
         return redirect()
-            ->route('admin.aulas.index')
+            ->route('superusuario.aulas.index')
             ->with('exito', "El aula {$salon->descripcion} del edificio {$salon->edificio} se actualizó correctamente.");
     }
 

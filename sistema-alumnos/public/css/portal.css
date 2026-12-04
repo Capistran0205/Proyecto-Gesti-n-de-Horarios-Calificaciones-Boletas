@@ -322,3 +322,45 @@ h1 { font-size: 1.9rem; margin: 0 0 1.25rem; }
 .cal-resumen { display: flex; gap: .5rem 2rem; flex-wrap: wrap; margin: .9rem 0 0; font-size: .9rem; }
 .cal-acciones { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1.1rem; padding-top: 1.1rem; border-top: 1px solid #e8ebf1; }
 .cal-cambios { padding: .4rem .8rem; font-size: .85rem; color: #7a4b00; background: #fff2d6; border-radius: 6px; }
+
+/* Periodos escolares del SuperUsuario: listado, registrar y editar */
+.insignia.proximo { background: #dde8f7; color: #1f3a5f; }
+.aviso.informativo { background: #e8eef9; border-color: #c9d6ee; color: #1f3a5f; }
+.aviso-con-icono { display: flex; align-items: flex-start; gap: .8rem; max-width: 720px; }
+.aviso-con-icono svg { flex: none; width: 1.5rem; height: 1.5rem; margin-top: .1rem; }
+.aviso-con-icono strong { display: block; margin-bottom: .15rem; font-size: 1rem; }
+.formulario-tarjeta.periodo-formulario { max-width: 720px; margin: 0 0 3rem; }
+.error-campo { margin: .35rem 0 0; font-size: .85rem; font-weight: 600; color: #b4261b; }
+.periodo-estado { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; margin-bottom: 1.2rem; padding-bottom: 1rem; border-bottom: 1px solid #e8ebf1; font-size: .92rem; }
+.periodo-vista-previa { padding: .85rem 1rem; margin: 0 0 1.2rem; font-size: .92rem; background: #f3f5f9; border: 1px solid #e1e5ec; border-radius: 8px; }
+.periodo-vista-previa p { margin: 0; }
+.periodo-vista-previa p + p { margin-top: .4rem; color: #3b4452; }
+.periodo-cambios { padding: .7rem .9rem; margin: 0 0 1rem; font-size: .92rem; background: #f3f5f9; border: 1px solid #e1e5ec; border-radius: 8px; }
+.periodo-cambios p { margin: 0 0 .3rem; }
+.periodo-cambios p:last-child { margin-bottom: 0; }
+.periodo-vacio { padding: 3rem 1.5rem; text-align: center; background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; }
+.periodo-vacio svg { width: 2.6rem; height: 2.6rem; color: #5b6573; }
+.periodo-vacio h2 { margin: .8rem 0 .4rem; font-size: 1.25rem; }
+.periodo-vacio p { max-width: 34rem; margin: 0 auto 1.2rem; color: #5b6573; line-height: 1.5; }
+.tabla.tabla-periodos { min-width: 760px; }
+.tabla-periodos .sin-salto { white-space: nowrap; }
+.periodo-formulario .formulario-acciones { justify-content: flex-start; align-items: center; flex-wrap: wrap; }
+
+/* Aulas del SuperUsuario: listado, registrar y editar (también usa los estilos de periodos) */
+.filtros-aulas { margin-top: 1.2rem; }
+.insignia.especial { background: #fff2d6; color: #7a4b00; }
+.aula-vacio { padding: 3rem 1.5rem; text-align: center; background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; }
+.aula-vacio svg { width: 2.6rem; height: 2.6rem; color: #5b6573; }
+.aula-vacio h2 { margin: .8rem 0 .4rem; font-size: 1.25rem; }
+.aula-vacio p { max-width: 34rem; margin: 0 auto 1.2rem; color: #5b6573; line-height: 1.5; }
+.tabla.tabla-aulas { min-width: 640px; }
+.tipo-aula { margin: 0 0 1rem; padding: 0; border: 0; min-width: 0; }
+.tipo-aula .etiqueta { display: block; margin-bottom: .35rem; padding: 0; }
+.tipo-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; }
+.tipo-opcion { display: flex; align-items: flex-start; gap: .75rem; padding: .9rem 1rem; cursor: pointer; background: #fff; border: 1px solid #e1e5ec; border-radius: 8px; }
+.tipo-opcion input { flex: none; width: 1.15rem; height: 1.15rem; margin: .15rem 0 0; accent-color: #1f3a5f; }
+.tipo-opcion span { display: flex; flex-direction: column; gap: .15rem; }
+.tipo-opcion small { font-size: .85rem; color: #5b6573; }
+.tipo-opcion:has(input:checked) { background: #e8eef9; border-color: #1f3a5f; }
+.tipo-opcion:has(input:focus-visible) { outline: 2px solid #9db8dd; }
+@media (max-width: 560px) { .tipo-opciones { grid-template-columns: 1fr; } }

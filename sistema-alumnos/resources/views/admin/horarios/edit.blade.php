@@ -494,7 +494,7 @@
                                 </template>
                             </select>
                             @if ($salones->isEmpty())
-                                <p class="ayuda">Aún no hay aulas registradas: regístralas en el módulo de aulas.</p>
+                                <p class="ayuda">Aún no hay aulas registradas: pide al SuperUsuario que las registre.</p>
                             @endif
                         </div>
 

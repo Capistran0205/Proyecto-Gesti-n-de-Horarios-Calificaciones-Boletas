@@ -13,6 +13,8 @@
         0 => [
             ['Administradores', 'Registrar, consultar, modificar y dar de baja administradores.', route('superusuario.administradores.index')],
             ['Capacidad de grupos', 'Consultar los grupos y ampliar o ajustar su capacidad máxima.', route('superusuario.grupos.index')],
+            ['Aulas', 'Registrar y modificar las aulas, incluidas las especiales (laboratorios, talleres, cómputo). No se dan de baja.', route('superusuario.aulas.index')],
+            ['Periodos escolares', 'Registrar y modificar los periodos escolares (semestres). No se dan de baja.', route('superusuario.periodos.index')],
             ['Restablecer contraseñas', 'Restablecer la contraseña de los demás usuarios del sistema.', null],
         ],
         1 => [

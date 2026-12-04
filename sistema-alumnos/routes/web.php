@@ -9,8 +9,6 @@ use App\Http\Controllers\Admin\GrupoController;
 use App\Http\Controllers\Admin\HorarioDocenteController;
 use App\Http\Controllers\Admin\HorarioGrupoController;
 use App\Http\Controllers\Admin\MateriaController;
-use App\Http\Controllers\Admin\PeriodoEscolarController;
-use App\Http\Controllers\Admin\SalonController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Alumno\BoletaController;
 use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController;
@@ -21,6 +19,8 @@ use App\Http\Controllers\Docente\MiHorarioController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\SuperUsuario\AdministradorController;
 use App\Http\Controllers\SuperUsuario\CapacidadGrupoController;
+use App\Http\Controllers\SuperUsuario\PeriodoEscolarController;
+use App\Http\Controllers\SuperUsuario\SalonController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/panel');
@@ -81,8 +81,8 @@ Route::middleware('auth')->group(function () {
                 Route::put('{grupo}/capacidad', 'update')->whereNumber('grupo')->name('capacidad.update');
             });
 
-        // Módulo 2: aulas y periodos escolares (solo Administrador)
-        Route::middleware('rol:1')->prefix('admin')->name('admin.')->group(function () {
+        // Módulo 2: aulas y periodos escolares (solo SuperUsuario). No se dan de baja ni se eliminan: solo se registran y se editan.
+        Route::middleware('rol:0')->prefix('superusuario')->name('superusuario.')->group(function () {
             Route::prefix('aulas')->name('aulas.')->controller(SalonController::class)->group(function () {
                 Route::get('/', 'index')->name('index');
                 Route::get('crear', 'create')->name('create'); // antes de {salon}
@@ -98,7 +98,9 @@ Route::middleware('auth')->group(function () {
                 Route::get('{periodo}/editar', 'edit')->whereNumber('periodo')->name('edit');
                 Route::put('{periodo}', 'update')->whereNumber('periodo')->name('update');
             });
+        });
 
+        Route::middleware('rol:1')->prefix('admin')->name('admin.')->group(function () {
             // Módulo 3: materias (HU-05)
             Route::prefix('materias')->name('materias.')->controller(MateriaController::class)->group(function () {
                 Route::get('/', 'index')->name('index');

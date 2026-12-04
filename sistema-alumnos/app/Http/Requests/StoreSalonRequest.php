@@ -28,7 +28,7 @@ class StoreSalonRequest extends FormRequest
                 'required', 'string', 'max:40',
                 Rule::unique('salon', 'descripcion')->where('edificio', $this->input('edificio')),
             ],
-            'edificio' => ['required', 'string', 'max:20'], // Obligatorio, máximo 20 caracteres
+            'edificio' => ['required', 'string', 'max:20', Rule::in(Salon::edificios())], // Obligatorio y debe ser uno de los edificios o zonas de la lista desplegable (config/edificios.php)
             'tipo' => ['required', 'integer', Rule::in(array_keys(Salon::TIPOS))], // Obligatorio y debe ser uno de los tipos de aula (normal o especial)
         ];
     }
@@ -40,9 +40,10 @@ class StoreSalonRequest extends FormRequest
             'descripcion.required' => 'Escribe la descripción del aula.',
             'descripcion.max' => 'La descripción no puede pasar de 40 caracteres.',
             'descripcion.unique' => 'Ya existe un aula con esa descripción en ese edificio.',
-            'edificio.required' => 'Escribe el edificio.',
+            'edificio.required' => 'Elige el edificio o la zona del aula.',
             'edificio.max' => 'El edificio no puede pasar de 20 caracteres.',
-            'tipo.required' => 'Selecciona el tipo de aula.',
+            'edificio.in' => 'Elige un edificio o zona de la lista.',
+            'tipo.required' => 'Elige el tipo de aula.',
             'tipo.in' => 'El tipo de aula no es válido.',
             'tipo.integer' => 'El tipo de aula no es válido.',
         ];

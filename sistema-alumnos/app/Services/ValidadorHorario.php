@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 // o si solo hay que avisar (avisos). También calcula cuántas horas de clase tiene cada grupo y cuántas le faltan.
 /**
  * Reglas del horario (Plan 07). Lo usan la captura y la edición de clases.
- * Las reglas 1 a 7 son errores (no se guarda); las 8 y 9 son avisos (se guarda y se avisa).
+ * Las reglas 1 a 7 y la 10 son errores (no se guarda); las 8 y 9 son avisos (se guarda y se avisa).
  * Una clase que se está editando se excluye de los conteos y choques con $idDetalleIgnorar.
  */
 class ValidadorHorario
@@ -59,10 +59,11 @@ class ValidadorHorario
         }
 
         // Reglas que se revisan siempre, en este orden: 1) la celda del grupo está libre, 2) la materia corresponde al grupo,
-        // 3) el docente tiene esa materia. Después, que el aula exista.
+        // 3) el docente tiene esa materia y 10) en este grupo la materia no la da otro docente. Después, que el aula exista.
         $errores[] = $this->celdaLibre($grupo, $dia, $bloque, $idDetalleIgnorar);
         $errores[] = $this->materiaValidaParaGrupo($grupo, $materia, $actual);
         $errores[] = $this->docenteConLaMateria($docente, $materia, $actual);
+        $errores[] = ($docente && $materia) ? $this->unSoloDocentePorMateria($grupo, $materia, $docente, $idDetalleIgnorar) : null;
 
         if (! $salon) {
             $errores[] = 'El aula seleccionada no existe.';
@@ -100,6 +101,19 @@ class ValidadorHorario
     public function horasAsignadasDocente(int $idDocente, int $idPeriodo): int
     {
         return DetalleHorarioGrupo::delPeriodo($idPeriodo)->where('id_docente', $idDocente)->count();
+    }
+
+    // Números de los docentes que ya dan una materia en un grupo (sin repetir), sin contar la clase que se está editando.
+    // Sirve para saber si la materia ya tiene docente en el grupo: lo usan la regla 10 y la lista de docentes de la pantalla de captura,
+    // para que las dos coincidan siempre.
+    public function docentesDeLaMateriaEnGrupo(int $idGrupo, int $idMateria, ?int $idIgnorar = null): Collection
+    {
+        return DetalleHorarioGrupo::delGrupo($idGrupo)
+            ->where('id_materia', $idMateria)
+            ->when($idIgnorar, fn (Builder $q) => $q->where('id', '!=', $idIgnorar))
+            ->distinct()
+            ->pluck('id_docente')
+            ->map(fn ($id) => (int) $id);
     }
 
     // Resumen de horas de un solo grupo (usa la misma función que calcula varios grupos a la vez).
@@ -337,6 +351,25 @@ class ValidadorHorario
 
         return "El docente {$docente->usuario->nombre_completo} es de tiempo completo y ya imparte "
             . self::MAX_MATERIAS_TIEMPO_COMPLETO . ' materias distintas en este periodo.';
+    }
+
+    // REGLA 10 (error): en un mismo grupo, cada materia la da un solo docente. Si el grupo ya tiene esa materia con otro docente,
+    // no se puede asignar a alguien más (otro grupo sí puede tener otro docente para la misma materia).
+    // Para cambiar de docente hay que vaciar primero las demás clases de esa materia en el grupo.
+    private function unSoloDocentePorMateria(Grupo $grupo, Materia $materia, Docente $docente, ?int $idIgnorar): ?string
+    {
+        // Docentes que ya dan la materia en el grupo, sin contar al que se está asignando (ni la clase que se está editando).
+        $otros = $this->docentesDeLaMateriaEnGrupo($grupo->id, $materia->id, $idIgnorar)
+            ->reject(fn ($id) => $id === (int) $docente->id_docente);
+
+        if ($otros->isEmpty()) {
+            return null;
+        }
+
+        $asignado = Docente::with('usuario')->find($otros->first());
+
+        return "La materia {$materia->nombre} ya la imparte {$asignado->usuario->nombre_completo} en el grupo {$grupo->nombre_grupo}. "
+            . 'Una materia solo puede tener un docente por grupo: para cambiarlo, vacía primero las demás clases de esa materia en este grupo.';
     }
 
     // AVISO 8: las clases de una materia en el grupo deben sumar sus horas a la semana (horas_semana). Sale este aviso si con esta clase se pasaría de ese número.

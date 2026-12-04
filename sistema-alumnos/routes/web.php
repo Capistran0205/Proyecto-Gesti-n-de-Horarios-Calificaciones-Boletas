@@ -152,6 +152,8 @@ Route::middleware('auth')->group(function () {
 
                 Route::get('{grupo}', [HorarioGrupoController::class, 'edit'])->whereNumber('grupo')->name('edit');
                 Route::get('{grupo}/alumno', [HorarioGrupoController::class, 'alumno'])->whereNumber('grupo')->name('alumno');
+                // Generación automática del horario (solo grupos de 1.º a 4.º semestre)
+                Route::post('{grupo}/generar', [HorarioGrupoController::class, 'generar'])->whereNumber('grupo')->name('generar');
                 Route::controller(ClaseHorarioController::class)->group(function () {
                     Route::post('{grupo}/clases', 'store')->whereNumber('grupo')->name('clases.store');
                     Route::put('{grupo}/clases/{clase}', 'update')->whereNumber(['grupo', 'clase'])->name('clases.update');

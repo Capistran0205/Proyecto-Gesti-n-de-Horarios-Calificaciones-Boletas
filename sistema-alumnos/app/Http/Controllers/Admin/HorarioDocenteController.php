@@ -19,7 +19,7 @@ use Illuminate\Http\Request;
  */
 class HorarioDocenteController extends Controller
 {
-    // Se recibe el servicio ValidadorHorario (por ahora este controlador no lo usa).
+    // Se recibe el servicio ValidadorHorario: lo usa la lista de docentes de la captura para saber quién ya da una materia en un grupo.
     public function __construct(private ValidadorHorario $validador)
     {
     }
@@ -84,21 +84,26 @@ class HorarioDocenteController extends Controller
 
     // Ayuda para la captura (la pantalla la consulta sin recargar): al elegir una materia, un día y un bloque, devuelve los docentes
     // que pueden darla y su situación: disponible, ocupado en otro grupo o fuera de su disponibilidad. Los disponibles salen primero.
+    // Si se indica el grupo y la materia ya la da un docente en él, solo se devuelve a ese docente: en un grupo, cada materia la da una sola persona.
     /**
      * Apoyo de la captura: docentes activos que pueden dar la materia, cada uno con su estado en ese día y bloque:
      * 'disponible', 'ocupado' (ya tiene clase en otro grupo; viene en 'grupo_ocupado') o 'no_disponible'
      * (fuera de su disponibilidad). Los disponibles van primero. Se listan todos para que quien captura vea por qué
-     * no conviene alguien; el guardado vuelve a validar. GET ?materia=&dia=&bloque=&periodo=[&ignorar=id_clase]
+     * no conviene alguien; el guardado vuelve a validar. GET ?materia=&dia=&bloque=&periodo=[&grupo=][&ignorar=id_clase]
      * ("ignorar" es la clase que se está editando, para que no choque consigo misma).
+     * Con "grupo": si la materia ya tiene docente en ese grupo (regla 10 de ValidadorHorario), la lista trae solo a ese docente
+     * y 'docente_asignado' = {id, nombre}; si no, 'docente_asignado' es null.
      */
     public function disponibles(Request $request): JsonResponse
     {
-        // Revisa lo que manda la pantalla: materia, día (1 a 5), bloque (1 a 7), periodo y, al editar, la clase que se está cambiando.
+        // Revisa lo que manda la pantalla: materia, día (1 a 5), bloque (1 a 7), periodo, el grupo que se está armando
+        // y, al editar, la clase que se está cambiando.
         $datos = $request->validate([
             'materia' => ['required', 'integer', 'exists:materia,id'],
             'dia' => ['required', 'integer', 'between:1,5'],
             'bloque' => ['required', 'integer', 'between:1,7'],
             'periodo' => ['required', 'integer', 'exists:periodo_escolar,id'],
+            'grupo' => ['nullable', 'integer', 'exists:grupo,id'],
             'ignorar' => ['nullable', 'integer'],
         ]);
 
@@ -116,6 +121,21 @@ class HorarioDocenteController extends Controller
             ->whereHas('usuario', fn ($q) => $q->activos())
             ->get();
 
+        // Si se indicó el grupo, se busca quién ya da esta materia en él (sin contar la clase que se está editando).
+        // Si ya la da alguien, solo esa persona puede seguir dándola, así que se quitan los demás de la lista.
+        $asignados = isset($datos['grupo'])
+            ? $this->validador->docentesDeLaMateriaEnGrupo($datos['grupo'], $datos['materia'], $datos['ignorar'] ?? null)
+            : collect();
+
+        if ($asignados->isNotEmpty()) {
+            $docentes = $docentes->filter(fn (Docente $docente) => $asignados->contains((int) $docente->id_docente))->values();
+        }
+
+        // Docente que ya da la materia en el grupo (para que la pantalla explique por qué solo aparece él); null si nadie la da todavía.
+        $docenteAsignado = $asignados->isNotEmpty()
+            ? ['id' => $asignados->first(), 'nombre' => Docente::with('usuario')->find($asignados->first())?->usuario->nombre_completo]
+            : null;
+
         // Cuántas horas lleva cada uno en el periodo (para mostrar "N de M horas de plaza").
         $horas = DetalleHorarioGrupo::delPeriodo($datos['periodo'])
             ->whereIn('id_docente', $docentes->pluck('id_docente'))
@@ -127,6 +147,7 @@ class HorarioDocenteController extends Controller
         $orden = ['disponible' => 0, 'ocupado' => 1, 'no_disponible' => 2];
 
         return response()->json([
+            'docente_asignado' => $docenteAsignado,
             'docentes' => $docentes
                 ->map(function (Docente $docente) use ($ocupados, $horas, $datos) {
                     $choque = $ocupados->get($docente->id_docente);

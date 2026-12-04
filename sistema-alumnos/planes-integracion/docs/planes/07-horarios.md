@@ -19,6 +19,7 @@ Al guardar una celda se valida, en este orden y con mensaje claro para cada caso
 1. **Grupo:** la celda (día, bloque) del grupo está libre (`UNIQUE` en la BD).
 2. **Materia:** activa y válida para el grupo: tronco común del mismo semestre, o de especialidad con la misma especialidad del grupo (`Materia::paraGrupo`).
 3. **Docente:** activo y con la materia en `docente_materia` (también lo exige la FK compuesta).
+3 bis. **Un solo docente por materia en el grupo (regla 10 en `ValidadorHorario`):** si el grupo ya tiene esa materia con otro docente, no se puede asignar a alguien más. Otro grupo sí puede tener otro docente para la misma materia. Para cambiar de docente hay que vaciar primero las demás clases de esa materia en el grupo (o quedarse con una sola). Se revisa con el horario del grupo bloqueado, así dos capturas simultáneas no se saltan la regla. No cambia el esquema de la BD. (No confundir con el punto 10 de más abajo, que es el estado "horario completo" y no una validación.)
 4. **Disponibilidad:** el docente está disponible en ese día y bloque (`Docente::estaDisponible`).
 5. **Choque de docente:** no tiene otra clase en el mismo día y bloque en **otro grupo del mismo periodo**.
 6. **Choque de aula:** el aula no está ocupada en el mismo día y bloque en el mismo periodo.
@@ -39,13 +40,22 @@ Las clases deben coincidir con las horas de la materia y con la plaza del docent
 
 > Cada clase vale 1 hora (bloque de 50 min), igual que en la escuela.
 
+## Generación automática (grupos de 1.º a 4.º semestre)
+En la cuadrícula del grupo, la tarjeta "Generar horario automáticamente" (solo grupos de 1.º a 4.º; los de especialidad se arman a mano) acomoda las horas que le faltan a cada materia. La captura manual sigue disponible para todos los grupos.
+- **Modos:** *Completar lo que falta* (respeta las clases existentes) y *Rehacer desde cero* (quita las clases del grupo y genera todo, con confirmación).
+- **Reglas que respeta:** las mismas de la captura (1–7 y 10). Además, como límites duros solo en la generación: no rebasa `horas_semana` de la materia ni `horas_plaza` del docente (los avisos 8 y 9 no se provocan).
+- **Reparto:** máximo 1 hora de una materia por día (2 si la materia tiene más de 5 horas). Un solo docente por materia en el grupo. Aula automática: la que el grupo ya usa más; si está ocupada, la primera aula normal libre.
+- **Método:** acomodo voraz con hasta 30 intentos en distinto orden (semilla fija, resultado reproducible); se guarda el intento que más horas acomodó. Cada clase se revisa otra vez con `ValidadorHorario::validarClase()` antes de guardarse, en una transacción con los mismos bloqueos que la captura manual.
+- **Resultado parcial:** se guarda lo que sí cumple las reglas y se reporta cada materia con horas pendientes y su motivo; esas horas se completan a mano.
+- Archivos: `App\Services\GeneradorHorario`, `HorarioGrupoController::generar`, `GenerarHorarioRequest` y la ruta `POST admin/horarios/{grupo}/generar` (`admin.horarios.generar`).
+
 ## Capa Modelo
 - `HorarioGrupo`: `$table = 'horario_grupo'`, fechas mapeadas, `grupo()`, `clases()` (`hasMany` DetalleHorarioGrupo).
 - `DetalleHorarioGrupo`: `$table = 'detalle_horario_grupo'`, `$timestamps = false`, relaciones `horario()`, `docente()`, `materia()`, `salon()`.
   - Scope `delPeriodo($idPeriodo)` (join con `horario_grupo` y `grupo`).
   - Scope `enDiaBloque($dia, $bloque)`.
 - `config/horario.php` con la tabla de bloques (si no existe ya).
-- **`app/Services/ValidadorHorario.php`** (se justifica porque lo usan la captura y la edición de celdas): un método público `validarClase(array $datos, ?int $idDetalleIgnorar = null): array` que devuelve `['errores' => [...], 'avisos' => [...]]` (reglas 1–7 son errores; 8 y 9 son avisos) y un método privado por regla. Más dos métodos de resumen que usa la vista: `resumenHorasGrupo(Grupo $grupo): array` y `horasAsignadasDocente(int $idDocente, int $idPeriodo): int`.
+- **`app/Services/ValidadorHorario.php`** (se justifica porque lo usan la captura y la edición de celdas): un método público `validarClase(array $datos, ?int $idDetalleIgnorar = null): array` que devuelve `['errores' => [...], 'avisos' => [...]]` (reglas 1–7 y 10 son errores; 8 y 9 son avisos) y un método privado por regla. Más métodos públicos que usa la vista: `resumenHorasGrupo(Grupo $grupo): array`, `horasAsignadasDocente(int $idDocente, int $idPeriodo): int` y `docentesDeLaMateriaEnGrupo(int $idGrupo, int $idMateria, ?int $idIgnorar = null): Collection` (quién ya da la materia en el grupo; lo usan la regla 10 y el endpoint de apoyo).
 
 ## Capa Controlador
 - `Admin\HorarioGrupoController`:
@@ -57,7 +67,7 @@ Las clases deben coincidir con las horas de la materia y con la plaza del docent
   - `destroy`: vacía una celda.
   - Respuestas **JSON** cuando la petición es AJAX (la cuadrícula usa Alpine con `fetch`) y redirección con mensajes cuando no.
 - `Admin\HorarioDocenteController@show(Docente $docente)`: cuadrícula del docente en el periodo vigente (HU-07, vista de consulta para el administrador).
-- Endpoint de apoyo `GET admin/horarios/docentes-disponibles?materia=&dia=&bloque=&periodo=`: docentes que pueden dar la materia, están disponibles y no tienen choque (facilita la captura).
+- Endpoint de apoyo `GET admin/horarios/docentes-disponibles?materia=&dia=&bloque=&periodo=[&grupo=][&ignorar=]`: docentes que pueden dar la materia, están disponibles y no tienen choque (facilita la captura). Con `grupo`, si la materia ya tiene docente en ese grupo, devuelve solo a ese docente y `docente_asignado` (`{id, nombre}`); `ignorar` es la clase que se está editando, que no cuenta.
 - `StoreClaseRequest`: `id_materia`, `id_docente`, `id_salon` con `exists`; `dia_semana` 1–5; `bloque` 1–7.
 
 ## Capa Vista — solicitar interfaces
@@ -67,13 +77,15 @@ Pide mockups de: listado de grupos con estado del horario, cuadrícula de captur
 
 ## Criterios de aceptación
 - El administrador arma el horario de un grupo celda por celda.
-- El sistema impide: materia que no corresponde al grupo, docente sin esa materia, docente no disponible, choque de docente, choque de aula y más de 3 materias distintas para tiempo completo.
+- El sistema impide: materia que no corresponde al grupo, docente sin esa materia, dos docentes distintos para la misma materia en un mismo grupo, docente no disponible, choque de docente, choque de aula y más de 3 materias distintas para tiempo completo.
 - El horario del docente se refleja automáticamente al llenar los grupos.
+- En los grupos de 1.º a 4.º semestre, el horario se puede generar automáticamente (completar o rehacer) respetando las mismas reglas; lo que no quepa se reporta y se completa a mano.
 - Se muestra aviso (sin bloquear) cuando una materia rebasa sus horas semanales en el grupo o el docente rebasa sus horas de plaza; la cuadrícula y el horario del docente muestran horas asignadas contra requeridas.
 
 ## Decisiones tomadas
 - Las clases de una materia en el grupo deben coincidir con `horas_semana`, y el total del docente con `horas_plaza`; si no coinciden, se muestra el aviso correspondiente.
 - La celda se captura en un **panel lateral** (no modal ni selects en línea).
+- **En un grupo, cada materia la da un solo docente** (alcance por grupo; otro grupo puede tener otro docente). Al elegir la materia, el selector muestra solo al docente ya asignado. Cambiar de docente con varias clases ya asignadas se bloquea: hay que vaciar primero las demás clases de esa materia en el grupo (no hay cambio en cascada).
 - Las materias de aula especial **no** se restringen a aulas especiales (por ahora no importa).
 - **No** se copia el horario de un grupo a otro del mismo semestre (por ahora no es necesario).
 - Los horarios del docente y del alumno solo se consultan del periodo escolar vigente (Planes 08 y 10).

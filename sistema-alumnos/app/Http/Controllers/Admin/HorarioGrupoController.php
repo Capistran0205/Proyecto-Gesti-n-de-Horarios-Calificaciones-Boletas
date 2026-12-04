@@ -3,15 +3,21 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\GenerarHorarioRequest;
 use App\Models\DetalleHorarioGrupo;
 use App\Models\Grupo;
 use App\Models\Materia;
 use App\Models\PeriodoEscolar;
 use App\Models\Salon;
+use App\Services\GeneradorHorario;
 use App\Services\ValidadorHorario;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 // Este archivo controla las pantallas de horarios del administrador: la lista de grupos con el estado de su horario,
 // la cuadrícula donde se arma el horario de un grupo y la vista "como lo ve el alumno".
@@ -21,12 +27,16 @@ use Illuminate\Support\Facades\DB;
  * el horario de un docente es la suma de sus clases en los grupos y no se guarda aparte.
  * El horario solo se arma o modifica en el periodo vigente o en uno futuro; los periodos pasados son de solo lectura.
  *
- * Las clases se capturan en ClaseHorarioController (panel lateral con fetch).
+ * Las clases se capturan en ClaseHorarioController (panel lateral con fetch). Los grupos de 1.º a 4.º semestre
+ * también se pueden generar automáticamente (generar(), con App\Services\GeneradorHorario).
  */
 class HorarioGrupoController extends Controller
 {
-    // Se recibe el servicio ValidadorHorario, que calcula las horas asignadas y las reglas del horario
-    public function __construct(private ValidadorHorario $validador)
+    // Mensaje general que se muestra cuando algo falla al guardar. El detalle del error se guarda aparte, en el registro del sistema.
+    private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, avisa al responsable del sistema.';
+
+    // Se reciben los servicios ValidadorHorario (horas asignadas y reglas del horario) y GeneradorHorario (armado automático)
+    public function __construct(private ValidadorHorario $validador, private GeneradorHorario $generador)
     {
     }
 
@@ -100,6 +110,8 @@ class HorarioGrupoController extends Controller
         return view('admin.horarios.edit', [
             'grupo' => $grupo,
             'editable' => $editable,
+            // Se puede generar automáticamente solo si el horario se puede modificar y el grupo es de 1.º a 4.º semestre
+            'generable' => $editable && GeneradorHorario::aplicaA($grupo),
             // Clases que el grupo ya tiene, acomodadas por día y bloque.
             'cuadricula' => $this->cuadriculaDelGrupo($grupo),
             // Horas asignadas y requeridas de cada materia del grupo.
@@ -109,6 +121,72 @@ class HorarioGrupoController extends Controller
             // Todas las aulas, para elegir en cuál se da la clase.
             'salones' => Salon::orderBy('edificio')->orderBy('descripcion')->get(),
         ]);
+    }
+
+    // Genera automáticamente el horario de un grupo de 1.º a 4.º semestre. Modo "completar": respeta las clases que ya tiene y llena lo que falta;
+    // modo "rehacer": quita sus clases y genera todo de nuevo. Lo que no se pueda acomodar se reporta para completarlo a mano.
+    /**
+     * JSON éxito: { message, creadas, pendientes: [{id_materia, clave, nombre, faltan, motivo}], cuadricula, resumen }.
+     * JSON error: 422 { message, errores } (grupo de especialidad, semestre mayor a 4 o periodo cerrado) o 500 si falla la base de datos.
+     */
+    public function generar(GenerarHorarioRequest $request, Grupo $grupo): JsonResponse|RedirectResponse
+    {
+        $grupo->load('periodo');
+
+        // Solo se genera si el horario se puede modificar y el grupo es de 1.º a 4.º semestre.
+        $error = match (true) {
+            ! $grupo->permiteEditarHorario() => "El periodo {$grupo->periodo->nombre} ya terminó: su horario no se puede modificar.",
+            ! GeneradorHorario::aplicaA($grupo) => 'La generación automática es solo para grupos de 1.º a 4.º semestre; los grupos de especialidad se arman a mano.',
+            default => null,
+        };
+
+        if ($error !== null) {
+            return $request->expectsJson()
+                ? response()->json(['message' => $error, 'errores' => [$error]], 422)
+                : redirect()->route('admin.horarios.edit', $grupo)->with('error', $error);
+        }
+
+        try {
+            $resultado = $this->generador->generar($grupo, $request->validated()['modo']);
+        } catch (QueryException $falla) {
+            Log::error('Error al generar el horario automáticamente', ['grupo' => $grupo->id, 'detalle' => $falla->errorInfo[2] ?? $falla->getCode()]);
+
+            return $request->expectsJson()
+                ? response()->json(['message' => self::MENSAJE_ERROR, 'errores' => [self::MENSAJE_ERROR]], 500)
+                : redirect()->route('admin.horarios.edit', $grupo)->with('error', self::MENSAJE_ERROR);
+        }
+
+        $mensaje = $this->mensajeDeGeneracion($resultado);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $mensaje,
+                'creadas' => $resultado['creadas'],
+                'pendientes' => $resultado['pendientes'],
+                // Cuadrícula y resumen actualizados, para que la pantalla se refresque sin recargar
+                'cuadricula' => (object) $this->cuadriculaDelGrupo($grupo),
+                'resumen' => $this->validador->resumenHorasGrupoPlano($grupo),
+            ]);
+        }
+
+        return redirect()->route('admin.horarios.edit', $grupo)->with('exito', $mensaje);
+    }
+
+    // Texto del resultado de la generación: cuántas clases se agregaron y si quedaron horas pendientes.
+    private function mensajeDeGeneracion(array $resultado): string
+    {
+        $creadas = $resultado['creadas'];
+        $pendientes = array_sum(array_column($resultado['pendientes'], 'faltan'));
+
+        $agregadas = $creadas === 1 ? 'Se agregó 1 clase' : "Se agregaron {$creadas} clases";
+
+        if ($pendientes === 0) {
+            return $creadas === 0 ? 'El horario ya estaba completo: no faltaba ninguna hora.' : "{$agregadas}. El horario quedó completo.";
+        }
+
+        return $pendientes === 1
+            ? "{$agregadas}. Quedó 1 hora sin acomodar: complétala a mano en la cuadrícula."
+            : "{$agregadas}. Quedaron {$pendientes} horas sin acomodar: complétalas a mano en la cuadrícula.";
     }
 
     // Muestra el horario del grupo tal como lo ven sus alumnos. Es solo para consultar: para cambiarlo se usa la cuadrícula del grupo.

@@ -12,11 +12,15 @@
         'editable' => $editable,
         'token' => csrf_token(),
         'periodo' => $grupo->id_periodo,
+        // Grupo que se está armando: sirve para saber qué materias ya tienen docente en este grupo
+        'grupo' => $grupo->id,
         'semestre' => $grupo->semestre,
         'urls' => [
             'clases' => route('admin.horarios.clases.store', $grupo),
             'clase' => route('admin.horarios.clases.update', [$grupo, 0]), // el 0 del final es un marcador: la pantalla lo cambia por el número de la clase que se edita
             'docentes' => route('admin.horarios.docentes-disponibles'),
+            // Generación automática del horario (solo grupos de 1.º a 4.º semestre)
+            'generar' => route('admin.horarios.generar', $grupo),
         ],
         'dias' => array_keys($dias),
         'filas' => \App\Models\DetalleHorarioGrupo::filasDeLaCuadricula(),
@@ -53,6 +57,8 @@
             form: { materia: '', docente: '', salon: '' },
             // Lista de docentes que pueden dar la materia elegida
             docentes: [],
+            // Docente que ya da la materia elegida en este grupo ({ id, nombre }); vacío si nadie la da todavía. Si existe, solo él puede elegirse
+            docenteAsignado: null,
             cargandoDocentes: false,
             // Mensajes del servidor: errores (impiden guardar), avisos (no lo impiden) y mensaje de éxito
             errores: [],
@@ -61,6 +67,10 @@
             // Indica que se está esperando respuesta del servidor (evita guardar dos veces)
             guardando: false,
             confirmandoVaciar: false,
+            // Generación automática: si se está generando, si se pidió confirmar "rehacer desde cero" y el resultado de la última generación
+            generando: false,
+            confirmandoRehacer: false,
+            resultadoGeneracion: null,  // { ok, mensaje, pendientes: [{ id_materia, clave, nombre, faltan, motivo }] }
 
             // FUNCIONES DE APOYO: buscar la clase de una celda, darle color según la materia, saber si la celda está seleccionada y armar los textos del panel
             celda(dia, bloque) { return (this.cuadricula[dia] || {})[bloque] || null; },
@@ -125,6 +135,7 @@
                 this.seleccion = null;
                 this.claseId = null;
                 this.docentes = [];
+                this.docenteAsignado = null;
                 this.limpiarMensajes();
             },
 
@@ -134,24 +145,35 @@
                 return this.cargarDocentes();
             },
 
-            // Pide al servidor los docentes que pueden dar la materia, con su situación en este día y bloque (disponible, ocupado o no disponible)
+            // Pide al servidor los docentes que pueden dar la materia, con su situación en este día y bloque (disponible, ocupado o no disponible).
+            // Se le manda también el grupo: si la materia ya la da un docente en este grupo, el servidor devuelve solo a ese docente
             async cargarDocentes() {
                 this.docentes = [];
+                this.docenteAsignado = null;
                 if (!this.form.materia || !this.seleccion) return;
 
                 const parametros = new URLSearchParams({
-                    materia: this.form.materia, dia: this.seleccion.dia, bloque: this.seleccion.bloque, periodo: c.periodo,
+                    materia: this.form.materia, dia: this.seleccion.dia, bloque: this.seleccion.bloque, periodo: c.periodo, grupo: c.grupo,
                 });
                 if (this.claseId) parametros.set('ignorar', this.claseId);
 
                 this.cargandoDocentes = true;
                 try {
                     const respuesta = await fetch(c.urls.docentes + '?' + parametros.toString(), { headers: { 'Accept': 'application/json' } });
-                    if (respuesta.ok) this.docentes = (await respuesta.json()).docentes;
+                    if (respuesta.ok) {
+                        const datos = await respuesta.json();
+                        this.docentes = datos.docentes;
+                        this.docenteAsignado = datos.docente_asignado || null;
+                    }
                 } catch (error) {
                     // Sin lista no se puede elegir docente; se puede reintentar cambiando la materia
                 }
                 this.cargandoDocentes = false;
+
+                // Si la materia ya tiene docente en el grupo y todavía no se eligió ninguno, se elige solo ese docente para ahorrar un paso
+                if (this.docenteAsignado && !this.form.docente && this.docentes.some(d => d.id === this.docenteAsignado.id)) {
+                    this.form.docente = String(this.docenteAsignado.id);
+                }
 
                 // Si se está editando una clase, su docente siempre aparece en la lista, aunque ya no pueda impartirla
                 const actual = this.celdaActual();
@@ -248,6 +270,32 @@
                 this.guardando = false;
                 this.confirmandoVaciar = false;
             },
+
+            // Genera el horario automáticamente. modo: 'completar' (respeta las clases que ya hay) o 'rehacer' (las quita y genera todo de nuevo).
+            // Al terminar se actualizan la cuadrícula y el resumen, y se muestra cuántas clases se agregaron y qué horas quedaron pendientes
+            async generar(modo) {
+                if (this.generando) return;
+                this.generando = true;
+                this.confirmandoRehacer = false;
+                this.resultadoGeneracion = null;
+                this.cerrar();
+
+                try {
+                    const respuesta = await this.peticion('POST', c.urls.generar, { modo: modo });
+                    const datos = await respuesta.json().catch(() => ({}));
+
+                    if (respuesta.ok) {
+                        this.cuadricula = datos.cuadricula;
+                        this.resumen = datos.resumen;
+                        this.resultadoGeneracion = { ok: true, mensaje: datos.message, pendientes: datos.pendientes || [] };
+                    } else {
+                        this.resultadoGeneracion = { ok: false, mensaje: this.extraerErrores(datos, respuesta.status).join(' '), pendientes: [] };
+                    }
+                } catch (error) {
+                    this.resultadoGeneracion = { ok: false, mensaje: 'No se pudo conectar con el servidor. Inténtalo de nuevo.', pendientes: [] };
+                }
+                this.generando = false;
+            },
         };
     };
 </script>
@@ -279,6 +327,46 @@
         <div class="aviso advertencia">El periodo {{ $grupo->periodo->nombre }} ya terminó: su horario es solo de consulta y no se puede modificar.</div>
     @endunless
 
+    {{-- Generación automática (solo grupos de 1.º a 4.º semestre). "Completar lo que falta" respeta las clases actuales; "Rehacer desde cero" las quita y genera todo de nuevo (pide confirmación). Después todo se puede ajustar a mano con el panel lateral --}}
+    @if ($generable)
+        <section class="hor-tarjeta" style="margin-bottom: 1rem">
+            <h2>Generar horario automáticamente</h2>
+            <p class="ayuda" style="margin-top: 0">El sistema acomoda las horas que le faltan a cada materia respetando la disponibilidad de los docentes, los choques de docente y de aula, las horas de cada plaza y un solo docente por materia en el grupo. Lo que no se pueda acomodar se indica aquí y se completa a mano.</p>
+
+            <div class="hor-acciones-panel">
+                <button type="button" class="btn btn-primario" :disabled="generando" @click="generar('completar')">Completar lo que falta</button>
+                <template x-if="!confirmandoRehacer">
+                    <button type="button" class="btn btn-borde" :disabled="generando" @click="confirmandoRehacer = true">Rehacer desde cero</button>
+                </template>
+            </div>
+
+            {{-- Confirmación antes de quitar las clases actuales del grupo --}}
+            <template x-if="confirmandoRehacer">
+                <div class="aviso advertencia" style="margin-top: .8rem">
+                    <p style="margin: 0 0 .5rem" x-text="'Se quitarán las ' + resumen.clases + ' clases actuales del grupo y se generará el horario de nuevo. ¿Continuar?'"></p>
+                    <button type="button" class="btn btn-peligro" :disabled="generando" @click="generar('rehacer')">Sí, rehacer</button>
+                    <button type="button" class="btn btn-borde" @click="confirmandoRehacer = false">No</button>
+                </div>
+            </template>
+
+            <p class="ayuda" x-show="generando">Generando el horario…</p>
+
+            {{-- Resultado: cuántas clases se agregaron y, si quedaron horas sin acomodar, qué materias y por qué --}}
+            <template x-if="resultadoGeneracion">
+                <div :class="resultadoGeneracion.ok ? (resultadoGeneracion.pendientes.length ? 'aviso advertencia' : 'aviso exito') : 'aviso error'" style="margin-top: .8rem">
+                    <strong x-text="resultadoGeneracion.mensaje"></strong>
+                    <ul x-show="resultadoGeneracion.pendientes.length > 0" style="margin: .5rem 0 0">
+                        <template x-for="p in resultadoGeneracion.pendientes" :key="p.id_materia">
+                            <li x-text="p.clave + ' · ' + p.nombre + ': faltan ' + p.faltan + (p.faltan === 1 ? ' hora. ' : ' horas. ') + p.motivo"></li>
+                        </template>
+                    </ul>
+                </div>
+            </template>
+        </section>
+    @elseif ($editable)
+        <p class="ayuda">El horario de los grupos de especialidad se arma a mano, celda por celda.</p>
+    @endif
+
     {{-- Distribución de la pantalla: a la izquierda la cuadrícula; a la derecha el panel de captura y el resumen de horas --}}
     <div class="hor-layout">
         {{-- Cuadrícula semanal: 5 días × 7 bloques, con los descansos como filas fijas --}}
@@ -306,7 +394,7 @@
                                 <td>
                                     <button type="button" class="hor-celda"
                                             :class="[celda(dia, fila.numero) ? color(celda(dia, fila.numero)) : 'vacia', esSeleccion(dia, fila.numero) ? 'seleccionada' : '', editable ? '' : 'solo-lectura']"
-                                            :disabled="!editable && !celda(dia, fila.numero)"
+                                            :disabled="(!editable && !celda(dia, fila.numero)) || generando"
                                             :aria-label="nombresDias[dia] + ', bloque ' + fila.numero"
                                             @click="seleccionar(dia, fila.numero)">
                                         <template x-if="celda(dia, fila.numero)">
@@ -372,12 +460,17 @@
                             </select>
                         </div>
 
-                        {{-- Docente: se elige de una lista que aparece al escoger la materia. Cada docente indica si está disponible, ocupado en otro grupo o fuera de su disponibilidad, y cuántas horas lleva de su plaza. Los no disponibles se pueden elegir, pero el servidor los rechaza al guardar --}}
+                        {{-- Docente: se elige de una lista que aparece al escoger la materia. Cada docente indica si está disponible, ocupado en otro grupo o fuera de su disponibilidad, y cuántas horas lleva de su plaza. Los no disponibles se pueden elegir, pero el servidor los rechaza al guardar. Si la materia ya la da un docente en este grupo, solo aparece él, porque en un grupo cada materia la da una sola persona --}}
                         <div class="campo-grupo">
                             <span class="etiqueta">Docente <span style="color: #b4261b">*</span></span>
                             <p class="ayuda" x-show="!form.materia" style="margin-top: 0">Elige primero la materia: aquí aparecerán los docentes que pueden impartirla, con su disponibilidad en este día y bloque.</p>
                             <p class="ayuda" x-show="form.materia && cargandoDocentes" style="margin-top: 0">Buscando docentes…</p>
-                            <p class="ayuda" x-show="form.materia && !cargandoDocentes && docentes.length === 0" style="margin-top: 0">Ningún docente activo tiene esta materia entre las que puede impartir.</p>
+                            {{-- Aviso cuando la materia ya tiene docente en este grupo: explica por qué solo se puede elegir a esa persona (o, si ya no puede recibir clases, qué hacer) --}}
+                            <p class="ayuda" x-show="docenteAsignado && !cargandoDocentes && docentes.length > 0" style="margin-top: 0"
+                               x-text="'Esta materia ya la imparte ' + docenteAsignado?.nombre + ' en este grupo, por eso solo puede elegirse a ese docente.'"></p>
+                            <p class="ayuda" x-show="docenteAsignado && !cargandoDocentes && docentes.length === 0" style="margin-top: 0"
+                               x-text="'Esta materia ya la imparte ' + docenteAsignado?.nombre + ' en este grupo, pero ya no puede recibir más clases (está dado de baja o ya no tiene la materia registrada). Para asignar a otro docente, vacía primero las demás clases de esta materia en el grupo.'"></p>
+                            <p class="ayuda" x-show="form.materia && !cargandoDocentes && docentes.length === 0 && !docenteAsignado" style="margin-top: 0">Ningún docente activo tiene esta materia entre las que puede impartir.</p>
                             <template x-for="d in docentes" :key="d.id">
                                 <button type="button" class="hor-docente" :class="form.docente === String(d.id) ? 'seleccionado' : ''" @click="form.docente = String(d.id)">
                                     <strong x-text="d.nombre"></strong>

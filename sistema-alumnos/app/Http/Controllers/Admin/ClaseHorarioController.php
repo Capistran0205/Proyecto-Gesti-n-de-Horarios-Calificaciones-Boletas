@@ -22,8 +22,8 @@ use Illuminate\Support\Facades\Log;
 // Cada cambio se revisa con las reglas de ValidadorHorario antes de guardarse.
 /**
  * Captura de las clases del horario de un grupo (HU-07 y HU-08). Solo el Administrador (rol 1).
- * Cada clase vale 1 hora. Las reglas 1 a 7 son errores (no se guarda); las 8 y 9 son avisos de horas
- * (se guarda y se avisa). Ver App\Services\ValidadorHorario.
+ * Cada clase vale 1 hora. Las reglas 1 a 7 y la 10 (una materia la da un solo docente por grupo) son errores (no se guarda);
+ * las 8 y 9 son avisos de horas (se guarda y se avisa). Ver App\Services\ValidadorHorario.
  *
  * Respuestas: JSON cuando la petición lo espera (la cuadrícula usa fetch) y redirección con mensajes en los demás casos.
  *   JSON éxito: { message, clase, avisos, resumen, docentes }   JSON error de reglas: 422 { message, errores, avisos }
@@ -138,7 +138,7 @@ class ClaseHorarioController extends Controller
                 $datos['bloque'] = $clase->bloque;
             }
 
-            // Se revisan las 9 reglas del horario: los errores impiden guardar y los avisos no.
+            // Se revisan las reglas del horario: los errores (reglas 1 a 7 y 10) impiden guardar y los avisos (8 y 9) no.
             $resultado = $this->validador->validarClase($datos + ['id_grupo' => $grupo->id], $clase?->id);
 
             // Si hay errores, no se guarda nada y se regresan los errores.

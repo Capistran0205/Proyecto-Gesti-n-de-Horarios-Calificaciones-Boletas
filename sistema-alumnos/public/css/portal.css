@@ -485,3 +485,39 @@ h1 { font-size: 1.9rem; margin: 0 0 1.25rem; }
 .opcion-bloque-encabezado h2 { margin: 0; font-size: 1.1rem; }
 .opcion-bloque .dato-lectura { margin-bottom: .8rem; }
 .opcion-bloque select.entrada:disabled, .opcion-bloque input.entrada:disabled { background: #eef0f4; }
+
+/* Criterios de evaluación y captura por criterio (Plan 09, HU-11) */
+.cal-seccion { margin-bottom: 1rem; }
+.cal-chip.sin_criterios { color: #3b4452; background: #fff; border: 1px dashed #8a929c; }
+.cal-chip.no_disponible { color: #5b6573; background: #f8f9fb; border: 1px dashed #c3cad6; }
+.cal-tabla-criterios { min-width: 820px; }
+.cal-tabla-criterios .cal-entrada { width: 4.6rem; }
+.cal-col-criterio { white-space: nowrap; }
+.cal-suma, .cal-final { font-weight: 700; text-align: right; white-space: nowrap; }
+.cal-bajo-texto { color: #9b1c14; }
+.cri-barra { margin-top: 1rem; }
+.cri-filas { display: grid; gap: .9rem; margin: 1.1rem 0; }
+.cri-fila { display: flex; align-items: flex-start; gap: .9rem; flex-wrap: wrap; padding: .9rem 1rem; background: #f8f9fb; border: 1px solid #e1e5ec; border-radius: 8px; }
+.cri-campo { flex: 1 1 14rem; min-width: 0; }
+.cri-campo-puntaje { flex: 0 0 auto; }
+.cri-etiqueta { display: block; margin-bottom: .3rem; font-size: .8rem; font-weight: 600; color: #5b6573; }
+.cri-entrada { width: 100%; height: 2.6rem; padding: 0 .8rem; font: inherit; color: #1c2430; background: #fff; border: 1.5px solid #c3cad6; border-radius: 8px; }
+.cri-entrada:focus { outline: 2px solid #9db8dd; border-color: #1f3a5f; }
+.cri-entrada.cal-error { color: #9b1c14; background: #fce8e6; border-color: #b4261b; }
+.cri-puntaje { display: flex; align-items: center; gap: .4rem; }
+.cri-entrada-puntaje { width: 3.6rem; text-align: center; font-weight: 700; }
+.cri-puntaje .btn-mini { height: 2.6rem; min-width: 2.4rem; font-size: 1.1rem; }
+.cri-error { display: block; margin-top: .3rem; font-size: .8rem; font-weight: 600; color: #9b1c14; }
+.cri-quitar { align-self: flex-end; height: 2.6rem; }
+.cri-total { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; margin-top: 1rem; padding: .8rem 1rem; font-size: .95rem; border: 1px solid; border-radius: 8px; }
+.cri-total.ok { color: #14532d; background: #e4f3ea; border-color: #bddfc9; }
+.cri-total.falta { color: #7a4b00; background: #fff2d6; border-color: #f3d79a; }
+.cri-total.pasa { color: #8f1d17; background: #fce8e6; border-color: #f4c4c0; }
+.cri-destino { display: flex; align-items: flex-start; gap: .7rem; margin-bottom: .7rem; padding: .7rem .9rem; border: 1px solid #d5dae2; border-radius: 8px; cursor: pointer; }
+.cri-destino.deshabilitado { color: #5b6573; background: #f1f3f7; cursor: not-allowed; }
+.cri-destino strong, .cri-destino small { display: block; }
+.cri-destino small { color: #5b6573; }
+.cri-chips { display: flex; align-items: center; gap: .5rem .7rem; flex-wrap: wrap; margin: 1rem 0 .3rem; font-size: .9rem; }
+.cri-chip { padding: .2rem .7rem; font-size: .85rem; font-weight: 600; color: #1f3a5f; background: #dde8f7; border-radius: 999px; }
+.cri-candado { font-size: .85rem; font-weight: 600; color: #5b6573; }
+.cri-estado-bloques { display: flex; gap: .8rem; flex-wrap: wrap; margin-top: 1rem; }

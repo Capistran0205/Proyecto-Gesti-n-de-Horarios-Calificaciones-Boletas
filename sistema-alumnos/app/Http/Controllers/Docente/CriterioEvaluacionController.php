@@ -77,9 +77,7 @@ class CriterioEvaluacionController extends Controller
 
         return redirect()
             ->route('docente.calificaciones.criterios.edit', [$materia, $bloque])
-            ->with('exito', "Se guardaron los criterios del bloque {$bloque} de {$materia->clave}.")
-            ->with('criterios_completos', $faltantes === [])
-            ->with('criterios_faltantes', $faltantes);
+            ->with('exito', "Se guardaron los criterios del bloque {$bloque} de {$materia->clave}. " . $this->estadoDeLosTresBloques($faltantes));
     }
 
     // Copia los criterios del bloque 1 a los bloques elegidos. Si algún destino ya tiene criterios, solo reemplaza con "reemplazar" (confirmado en la ventana).
@@ -100,9 +98,18 @@ class CriterioEvaluacionController extends Controller
 
         return redirect()
             ->route('docente.calificaciones.criterios.edit', [$materia, 1])
-            ->with('exito', 'Se copiaron los criterios del bloque 1 ' . (count($copiados) === 1 ? "al bloque {$copiados[0]}" : 'a los bloques ' . implode(' y ', $copiados)) . '.')
-            ->with('criterios_completos', $faltantes === [])
-            ->with('criterios_faltantes', $faltantes);
+            ->with('exito', 'Se copiaron los criterios del bloque 1 ' . (count($copiados) === 1 ? "al bloque {$copiados[0]}" : 'a los bloques ' . implode(' y ', $copiados)) . '. ' . $this->estadoDeLosTresBloques($faltantes));
+    }
+
+    // Frase que dice si ya se puede capturar o qué bloques faltan por definir (se agrega al aviso de "Criterios guardados")
+    private function estadoDeLosTresBloques(array $faltantes): string
+    {
+        if ($faltantes === []) {
+            return 'Ya están definidos los tres bloques: ya puedes capturar calificaciones.';
+        }
+
+        return (count($faltantes) === 1 ? 'Falta definir el bloque ' : 'Faltan por definir los bloques ')
+            . implode(' y ', $faltantes) . ' para poder capturar calificaciones.';
     }
 
     // Bloques sin criterios con suma 10, a partir del estado de los tres bloques
@@ -135,6 +142,7 @@ class CriterioEvaluacionController extends Controller
                 'id' => (int) $idMateria,
                 'clave' => $filas->first()->materia_clave,
                 'materia' => $filas->first()->materia_nombre,
+                'tipo' => (int) ($tipos[$idMateria] ?? 0),
                 'es_opcion' => Materia::esTipoDeOpcion((int) ($tipos[$idMateria] ?? 0)),
                 'grupos' => $filas->pluck('grupo_nombre')->filter()->unique()->values()->all(),
                 'faltantes' => $faltantes,

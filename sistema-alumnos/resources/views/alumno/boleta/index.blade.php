@@ -42,7 +42,13 @@
             <div class="aviso advertencia" role="status">
                 <strong>Tu boleta todavía no se puede generar</strong>
             </div>
-            <p>La boleta está disponible cuando todas las materias de tu grupo tienen los tres bloques capturados. Estas materias aún tienen calificaciones pendientes:</p>
+            {{-- Requisito de CA/FL (RN-CAFL-12): si falta registrar alguna opción, el aviso dice cuál. --}}
+            @if ($datos['mensaje_requisitos'])
+                <div class="aviso advertencia" role="alert">{{ $datos['mensaje_requisitos'] }}</div>
+            @endif
+
+            @if ($datos['incompletas'] !== [])
+            <p>La boleta está disponible cuando todas tus materias, incluidas tu currículum ampliado y tu formación laboral, tienen los tres bloques capturados. Estas materias aún tienen calificaciones pendientes:</p>
 
             {{-- Materias con parciales pendientes y cuáles faltan en cada una. --}}
             <div class="bol-pendientes">
@@ -63,6 +69,7 @@
             </div>
 
             <p class="ayuda">Consulta tus calificaciones para ver el avance. Cuando tu docente termine la captura, podrás descargar la boleta aquí.</p>
+            @endif
         </div>
     @else
         <p class="ayuda">Vista previa de tu boleta. El PDF que descargas tiene el mismo contenido.</p>

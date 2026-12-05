@@ -8,8 +8,12 @@ use App\Models\CalificacionAlumno;
 use App\Models\Docente;
 use App\Models\Grupo;
 use App\Models\Materia;
+use App\Models\OfertaMateria;
+use App\Models\OpcionCaFl;
 use App\Models\PeriodoEscolar;
 use App\Models\User;
+use App\Services\CapturaCalificacionesService;
+use App\Services\CriteriosEvaluacionService;
 use App\Support\Calificacion;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
@@ -17,37 +21,45 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Captura y edición de calificaciones por parcial (HU-11). Solo para el Docente (rol 2).
- * El docente solo puede capturar en el grupo y la materia que da en el periodo en curso; su número sale de la sesión.
- * Si captura de nuevo, se actualiza la calificación que ya existía (no se duplica). Un campo vacío no cambia nada: nunca se borran calificaciones.
+ * Captura de calificaciones por criterio (HU-11, Plan 09). Solo para el Docente (rol 2).
+ * El docente captura en el grupo y la materia que da en el periodo en curso, o en su oferta de CA/FL (Plan 13, sin grupo);
+ * su número sale de la sesión. Los puntos de cada criterio se escriben en una matriz alumnos × criterios y la calificación del bloque
+ * es la suma, con piso de 5. Solo se captura cuando los tres bloques de la materia tienen criterios con suma 10; si no, la pantalla
+ * explica qué bloques faltan. Si captura de nuevo, se actualiza lo que ya existía. Una fila vacía no cambia nada: nunca se borran calificaciones.
  *
- * Los avisos de éxito y de error llegan a la ventana emergente de la vista como session('exito') y session('error').
- * Los errores de cada calificación llegan en $errors, con la llave "calificaciones.{número del alumno}", para marcarlos en su fila.
+ * Los avisos de éxito y de error llegan a la vista como session('exito') y session('error').
+ * Los errores de cada alumno llegan en $errors con la llave "calificaciones.{número del alumno}", para marcarlos en su fila.
+ * Aquí "bloque" es el parcial (1, 2 o 3), no el bloque de hora del horario.
  */
 class CalificacionController extends Controller
 {
     // Mensaje general que se muestra si falla el guardado en la base de datos (sin detalles técnicos).
     private const MENSAJE_ERROR = 'No se pudo completar la operación. Inténtalo de nuevo; si el problema continúa, avisa al responsable del sistema.';
 
-    // Pantalla "Mis grupos y materias": una fila por cada grupo y materia que el docente da en el periodo en curso,
-    // con cuántas calificaciones lleva capturadas en cada parcial. Si no hay periodo en curso, la lista queda vacía.
+    public function __construct(
+        private CriteriosEvaluacionService $criterios,
+        private CapturaCalificacionesService $captura,
+    ) {
+    }
+
+    // Pantalla "Mis grupos y materias": una fila por cada grupo y materia que el docente da en el periodo en curso, más una por cada
+    // oferta de CA/FL que imparte. Cada parcial trae el avance de captura y el estado de sus criterios. Sin periodo en curso, la lista queda vacía.
     public function index()
     {
-        // Perfil de docente de quien inició sesión.
         $docente = $this->docente();
-        // Periodo escolar en curso (puede que no haya ninguno).
         $periodo = PeriodoEscolar::vigente();
 
-        // Se envían a la pantalla: la cuenta del docente (para mostrar su nombre), el periodo y las filas de avance.
         return view('docente.calificaciones.index', [
             'docente' => $docente->usuario,
             'periodo' => $periodo,
-            'filas' => $periodo ? $this->avancePorGrupoYMateria($docente, $periodo) : [],
+            'filas' => $periodo ? $this->conEstadoDeCriterios($docente, $periodo, array_merge(
+                $this->avancePorGrupoYMateria($docente, $periodo),
+                $this->avanceDeOfertas($docente, $periodo),
+            )) : [],
         ]);
     }
 
-    // Pantalla de captura de un parcial de un grupo y una materia: lista a los alumnos inscritos con la calificación que ya tengan en ese parcial.
-    // Ojo: aquí "bloque" es el parcial (1, 2 o 3), no la hora del horario.
+    // Captura de un parcial de un grupo y una materia (matriz alumnos × criterios).
     public function edit(Grupo $grupo, Materia $materia, int $bloque)
     {
         $docente = $this->docente();
@@ -56,99 +68,77 @@ class CalificacionController extends Controller
         // Permiso: si el docente no da esa materia en ese grupo, el sistema responde "prohibido" (error 403).
         abort_unless($docente->imparte($grupo->id, $materia->id, $periodo->id), 403, 'No impartes esta materia en este grupo.');
 
-        // Alumnos inscritos en el grupo (ordenados por apellido y nombre) y sus números de identificación.
-        $inscritos = $grupo->usuariosInscritos()->get();
-        $idsAlumnos = $inscritos->pluck('id')->all();
-
-        // Calificaciones que ya existen de este parcial: una lista donde la llave es el número del alumno y el valor es su calificación.
-        $actuales = CalificacionAlumno::where('id_materia', $materia->id)
-            ->where('id_periodo', $periodo->id)
-            ->where('bloque', $bloque)
-            ->whereIn('id_alumno', $idsAlumnos)
-            ->pluck('calificacion', 'id_alumno');
-
-        // Lista que usa la pantalla: número de lista, matrícula, nombre y calificación actual de cada alumno.
-        $alumnos = $inscritos->values()->map(fn ($usuario, $posicion) => [
-            'numero' => $posicion + 1,
+        $alumnos = $grupo->usuariosInscritos()->get()->map(fn ($usuario) => [
             'id' => $usuario->id,
             'matricula' => $usuario->usuario,
             'nombre' => $usuario->nombre_completo,
-            // La calificación se muestra con un decimal (por ejemplo 8.1); queda vacía si el alumno todavía no tiene una.
-            'valor' => isset($actuales[$usuario->id]) ? Calificacion::formato((float) $actuales[$usuario->id]) : '',
+            'grupo' => null,
         ])->all();
 
-        // Cuántas calificaciones hay capturadas en cada parcial (para mostrar el avance en las pestañas Bloque 1, 2 y 3).
-        $capturadasPorBloque = CalificacionAlumno::where('id_materia', $materia->id)
-            ->where('id_periodo', $periodo->id)
-            ->whereIn('id_alumno', $idsAlumnos)
-            ->groupBy('bloque')
-            ->selectRaw('bloque, count(*) as total')
-            ->pluck('total', 'bloque');
-
-        // Avance de los tres parciales: calificaciones capturadas y total de alumnos (si un parcial no tiene ninguna, cuenta 0).
-        $bloques = [];
-        foreach (Calificacion::BLOQUES as $numero) {
-            $bloques[$numero] = ['capturadas' => (int) ($capturadasPorBloque[$numero] ?? 0), 'total' => count($alumnos)];
-        }
-
-        return view('docente.calificaciones.edit', [
+        return view('docente.calificaciones.edit', $this->datosDeCaptura($docente, $materia, $periodo, $bloque, $alumnos) + [
             'grupo' => $grupo,
-            'materia' => $materia,
-            'periodo' => $periodo,
-            'bloque' => $bloque,
-            'alumnos' => $alumnos,
-            'bloques' => $bloques,
+            'oferta' => null,
+            'rutaGuardar' => route('docente.calificaciones.update', [$grupo, $materia, $bloque]),
         ]);
     }
 
-    // Guarda las calificaciones capturadas de un parcial. Antes de llegar aquí, GuardarCalificacionesRequest ya revisó el permiso y los datos;
-    // aquí solo se arma lo que se guarda.
+    // Guarda la captura de un parcial de un grupo. Antes de llegar aquí, GuardarCalificacionesRequest ya revisó el permiso y la forma de los datos.
     public function update(GuardarCalificacionesRequest $request, Grupo $grupo, Materia $materia, int $bloque): RedirectResponse
     {
         $docente = $this->docente();
         $periodo = $this->periodoVigente();
+        $idsAlumnos = $grupo->usuariosInscritos()->pluck('id')->all();
 
-        // Se arma una fila por cada calificación capturada. Los campos vacíos (alumnos sin calificación todavía) se saltan,
-        // así que nunca se borra una calificación ya guardada. El valor se guarda tal como lo escribió el docente, con un decimal.
-        $filas = [];
-        foreach ($request->validated()['calificaciones'] as $idAlumno => $valor) {
-            if ($valor === null || $valor === '') {
-                continue;
-            }
+        return $this->guardar(
+            $docente, $materia, $periodo, $bloque, $grupo->id, $idsAlumnos, (array) $request->validated('puntos'),
+            route('docente.calificaciones.edit', [$grupo, $materia, $bloque]),
+            "de {$materia->clave} en el grupo {$grupo->nombre_grupo}",
+        );
+    }
 
-            $filas[] = [
-                'id_docente' => $docente->id_docente,
-                'id_alumno' => (int) $idAlumno,
-                'id_grupo' => $grupo->id,
-                'id_materia' => $materia->id,
-                'id_periodo' => $periodo->id,
-                'bloque' => $bloque,
-                'calificacion' => number_format((float) $valor, 1, '.', ''),
-            ];
-        }
+    // Captura de un parcial de una oferta de CA/FL: los alumnos vienen de alumno_materia y pueden ser de varios grupos (RN-CAFL-11).
+    public function editOferta(OfertaMateria $oferta, int $bloque)
+    {
+        $docente = $this->docente();
+        $periodo = $this->periodoVigente();
+        $this->exigirOferta($docente, $oferta, $periodo);
 
-        // Si todo estaba vacío, no hay nada que guardar y se avisa.
-        if ($filas === []) {
-            return back()->with('error', 'No hay calificaciones por guardar. Captura al menos una.');
-        }
+        $materia = $oferta->materia;
 
+        return view('docente.calificaciones.edit', $this->datosDeCaptura($docente, $materia, $periodo, $bloque, $oferta->alumnosParaCalificar()) + [
+            'grupo' => null,
+            'oferta' => $oferta,
+            'rutaGuardar' => route('docente.calificaciones.oferta.update', [$oferta, $bloque]),
+        ]);
+    }
+
+    // Guarda la captura de un parcial de una oferta: se califica sin grupo (id_grupo vacío).
+    public function updateOferta(GuardarCalificacionesRequest $request, OfertaMateria $oferta, int $bloque): RedirectResponse
+    {
+        $docente = $this->docente();
+        $periodo = $this->periodoVigente();
+        $materia = $oferta->materia;
+        $idsAlumnos = array_column($oferta->alumnosParaCalificar(), 'id');
+
+        return $this->guardar(
+            $docente, $materia, $periodo, $bloque, null, $idsAlumnos, (array) $request->validated('puntos'),
+            route('docente.calificaciones.oferta.edit', [$oferta, $bloque]),
+            "de {$materia->clave} (grupo de opción)",
+        );
+    }
+
+    // Guarda con el servicio de captura y vuelve a la pantalla de captura con el aviso. Los errores de validación del servicio
+    // (puntos fuera de rango, falta un criterio, bloques sin criterios...) se muestran como los de cualquier formulario.
+    private function guardar(Docente $docente, Materia $materia, PeriodoEscolar $periodo, int $bloque, ?int $idGrupo, array $idsAlumnos, array $matriz, string $volverA, string $donde): RedirectResponse
+    {
         try {
-            // Se guardan todas juntas: si una falla, no se guarda ninguna.
-            DB::transaction(function () use ($filas) {
-                // "Upsert" significa insertar o actualizar: si el alumno ya tiene calificación en esa materia, periodo y parcial, se cambia;
-                // si no, se crea. Así nunca se duplican.
-                CalificacionAlumno::upsert(
-                    $filas,
-                    ['id_alumno', 'id_materia', 'id_periodo', 'bloque'], // Datos que identifican una calificación (si ya existe, se actualiza)
-                    ['id_docente', 'id_grupo', 'calificacion'] // Datos que se actualizan en la calificación que ya existía
-                );
-            });
+            $resultado = $this->captura->guardar($docente, $materia->id, $periodo->id, $bloque, $idGrupo, $idsAlumnos, $matriz);
         } catch (QueryException $error) {
-            // Si la base de datos falla, el detalle técnico se guarda en el registro del sistema (log) y a la persona solo se le muestra un mensaje general.
-            // Se regresa al formulario conservando lo que escribió.
+            // El detalle técnico se guarda en el registro del sistema (log); a la persona solo se le muestra un mensaje general,
+            // y se regresa al formulario conservando lo que escribió.
             Log::error('Error al guardar calificaciones', [
-                'grupo' => $grupo->id,
                 'materia' => $materia->id,
+                'grupo' => $idGrupo,
                 'bloque' => $bloque,
                 'detalle' => $error->errorInfo[2] ?? $error->getCode(),
             ]);
@@ -156,18 +146,118 @@ class CalificacionController extends Controller
             return back()->withInput()->with('error', self::MENSAJE_ERROR);
         }
 
-        $total = count($filas);
+        $total = $resultado['guardadas'];
+        $aviso = ($total === 1 ? 'Se guardó 1 calificación' : "Se guardaron {$total} calificaciones") . " del bloque {$bloque} {$donde}.";
 
-        // Todo salió bien: se vuelve a la misma pantalla de captura con un aviso que dice cuántas calificaciones se guardaron,
-        // de qué parcial, de qué materia y de qué grupo.
-        return redirect()
-            ->route('docente.calificaciones.edit', [$grupo, $materia, $bloque])
-            ->with('exito', ($total === 1 ? 'Se guardó 1 calificación' : "Se guardaron {$total} calificaciones")
-                . " del bloque {$bloque} de {$materia->clave} en el grupo {$grupo->nombre_grupo}.");
+        if ($resultado['primera_captura']) {
+            $aviso .= " Los criterios del bloque {$bloque} quedaron bloqueados.";
+        }
+
+        return redirect($volverA)->with('exito', $aviso);
+    }
+
+    // La oferta debe ser del docente y del periodo en curso; si no, el sistema responde "prohibido" (error 403)
+    private function exigirOferta(Docente $docente, OfertaMateria $oferta, PeriodoEscolar $periodo): void
+    {
+        abort_unless(
+            $oferta->id_periodo === $periodo->id && $docente->imparteOferta($oferta->id),
+            403,
+            'No impartes esta oferta.'
+        );
+    }
+
+    /**
+     * Datos de la pantalla de captura (grupo u oferta). $alumnos: [{id, matricula, nombre, grupo}] en el orden de la lista.
+     * Si faltan criterios en algún bloque, "habilitada" es falso y la pantalla muestra la lista de bloques con y sin criterios
+     * (sin matriz). Si no, trae los criterios del bloque, los puntos ya capturados de cada alumno y el avance de los tres bloques.
+     */
+    private function datosDeCaptura(Docente $docente, Materia $materia, PeriodoEscolar $periodo, int $bloque, array $alumnos): array
+    {
+        $estado = $this->criterios->estado($docente->id_docente, $materia->id, $periodo->id);
+        $faltantes = array_keys(array_filter($estado, fn ($datos) => ! $datos['definido']));
+        $habilitada = $faltantes === [];
+
+        $ids = array_column($alumnos, 'id');
+        $criterios = $estado[$bloque]['criterios'];
+
+        // Puntos por criterio y calificación actual del bloque: [id_alumno => [id_criterio => 'x.x']] y [id_alumno => calificación]
+        $puntos = $habilitada ? $this->captura->puntosCapturados($criterios, $ids) : [];
+        $actuales = CalificacionAlumno::where('id_materia', $materia->id)
+            ->where('id_periodo', $periodo->id)
+            ->where('bloque', $bloque)
+            ->whereIn('id_alumno', $ids)
+            ->pluck('calificacion', 'id_alumno');
+
+        // Cuántas calificaciones lleva cada bloque (para las pestañas "N / M capturadas") y si tiene candado
+        $capturadasPorBloque = CalificacionAlumno::where('id_materia', $materia->id)
+            ->where('id_periodo', $periodo->id)
+            ->whereIn('id_alumno', $ids)
+            ->groupBy('bloque')
+            ->selectRaw('bloque, count(*) as total')
+            ->pluck('total', 'bloque');
+
+        $bloques = [];
+        foreach (Calificacion::BLOQUES as $numero) {
+            $bloques[$numero] = [
+                'capturadas' => (int) ($capturadasPorBloque[$numero] ?? 0),
+                'total' => count($alumnos),
+                'definido' => $estado[$numero]['definido'],
+                'bloqueado' => $estado[$numero]['bloqueado'],
+                'criterios' => $estado[$numero]['criterios'],
+            ];
+        }
+
+        $filas = array_map(fn ($alumno, $posicion) => $alumno + [
+            'numero' => $posicion + 1,
+            'puntos' => $puntos[$alumno['id']] ?? [],
+            // Calificación actual del bloque con un decimal; vacía si el alumno todavía no tiene una
+            'valor' => isset($actuales[$alumno['id']]) ? Calificacion::formato((float) $actuales[$alumno['id']]) : '',
+        ], $alumnos, array_keys($alumnos));
+
+        return [
+            'materia' => $materia,
+            'periodo' => $periodo,
+            'bloque' => $bloque,
+            'alumnos' => $filas,
+            'bloques' => $bloques,
+            'criterios' => $criterios,
+            'bloqueado' => $estado[$bloque]['bloqueado'],
+            'habilitada' => $habilitada,
+            'faltantes' => $faltantes,
+        ];
+    }
+
+    /**
+     * A cada fila de "Mis grupos y materias" le agrega el estado de sus criterios (una consulta por materia, no por fila):
+     * "habilitada" y "faltantes" de la materia y, por bloque, "bloqueado" y "celda", que es lo que pinta la tabla:
+     * sin_criterios (el bloque no tiene criterios con suma 10), no_disponible (el bloque sí, pero faltan otros y no se puede capturar)
+     * o el estado de captura: sin_captura, incompleto o completo.
+     */
+    private function conEstadoDeCriterios(Docente $docente, PeriodoEscolar $periodo, array $filas): array
+    {
+        $estados = [];
+
+        return array_map(function ($fila) use ($docente, $periodo, &$estados) {
+            $estado = $estados[$fila['id_materia']] ??= $this->criterios->estado($docente->id_docente, $fila['id_materia'], $periodo->id);
+            $faltantes = array_keys(array_filter($estado, fn ($datos) => ! $datos['definido']));
+
+            foreach ($fila['bloques'] as $bloque => $avance) {
+                $fila['bloques'][$bloque]['bloqueado'] = $estado[$bloque]['bloqueado'];
+                $fila['bloques'][$bloque]['celda'] = match (true) {
+                    ! $estado[$bloque]['definido'] => 'sin_criterios',
+                    $faltantes !== [] => 'no_disponible',
+                    default => $avance['estado'],
+                };
+            }
+
+            $fila['habilitada'] = $faltantes === [];
+            $fila['faltantes'] = $faltantes;
+
+            return $fila;
+        }, $filas);
     }
 
     // Perfil de docente de quien inició sesión. Sale de la sesión y nunca del formulario, para que nadie pueda capturar a nombre de otro.
-    // Si la cuenta no es de docente, se niega el acceso (error 403).
     private function docente(): Docente
     {
         $docente = auth()->user()->docente;
@@ -185,31 +275,38 @@ class CalificacionController extends Controller
         return PeriodoEscolar::vigente() ?? abort(404, 'No hay un periodo escolar registrado.');
     }
 
+    // Estado de avance de un parcial: sin captura (ninguna), completo (todos los alumnos) o incompleto (faltan algunos)
+    private function estadoDeAvance(int $hechas, int $total): string
+    {
+        return match (true) {
+            $hechas === 0 => 'sin_captura',
+            $hechas >= $total => 'completo',
+            default => 'incompleto',
+        };
+    }
+
     /**
      * Arma la lista de "Mis grupos y materias": una fila por cada grupo y materia que el docente da en el periodo,
      * con las calificaciones capturadas de cada parcial sobre los alumnos activos del grupo.
      * Cada fila trae: grupo, materia, número de alumnos y, por parcial, cuántas lleva (capturadas), el total y su estado.
-     * Estado: "completo" (todos tienen calificación), "incompleto" (faltan alumnos) o "sin_captura" (ninguna todavía).
      */
     private function avancePorGrupoYMateria(Docente $docente, PeriodoEscolar $periodo): array
     {
-        // Clases del docente en el periodo, tomadas de la vista de horario del docente. Se quitan las repetidas
-        // (una materia puede darse varios días) para dejar un renglón por grupo y materia.
+        // Clases del docente en el periodo que son de un grupo (las de oferta van aparte), sin repetir (una materia puede darse varios días)
         $clases = DB::table('vw_horario_docente')
             ->where('id_docente', $docente->id_docente)
             ->where('id_periodo', $periodo->id)
+            ->whereNotNull('id_grupo')
             ->select('id_grupo', 'grupo_nombre', 'id_materia', 'materia_clave', 'materia_nombre')
             ->distinct()
             ->orderBy('grupo_nombre')
             ->orderBy('materia_clave')
             ->get();
 
-        // Sin clases no hay nada que mostrar.
         if ($clases->isEmpty()) {
             return [];
         }
 
-        // Números de los grupos y de las materias que da el docente, para buscar todo en una sola consulta.
         $idsGrupos = $clases->pluck('id_grupo')->unique()->all();
         $idsMaterias = $clases->pluck('id_materia')->unique()->all();
 
@@ -222,7 +319,7 @@ class CalificacionController extends Controller
             ->selectRaw('d.id_grupo, count(*) as total')
             ->pluck('total', 'id_grupo');
 
-        // Cuántas calificaciones hay capturadas por grupo, materia y parcial. Solo cuentan las de alumnos activos que siguen en ese grupo.
+        // Cuántas calificaciones hay capturadas por grupo, materia y parcial (solo alumnos activos que siguen en ese grupo).
         $capturadas = DB::table('calificacion_alumno as c')
             ->join('detalle_grupo as d', fn ($union) => $union->on('d.id_alumno', '=', 'c.id_alumno')->on('d.id_grupo', '=', 'c.id_grupo'))
             ->join('usuario as u', 'u.id', '=', 'c.id_alumno')
@@ -235,31 +332,18 @@ class CalificacionController extends Controller
             ->get()
             ->mapWithKeys(fn ($fila) => ["{$fila->id_grupo}-{$fila->id_materia}-{$fila->bloque}" => (int) $fila->total]);
 
-        // Se arma una fila por grupo y materia, con el estado de cada uno de los tres parciales.
         return $clases->map(function ($clase) use ($alumnosPorGrupo, $capturadas) {
-            // Total de alumnos activos del grupo.
             $total = (int) ($alumnosPorGrupo[$clase->id_grupo] ?? 0);
-            // Avance de cada parcial de esta fila.
             $bloques = [];
 
             foreach (Calificacion::BLOQUES as $bloque) {
-                // Calificaciones ya capturadas de este parcial (0 si no hay ninguna).
                 $hechas = $capturadas["{$clase->id_grupo}-{$clase->id_materia}-{$bloque}"] ?? 0;
-
-                $bloques[$bloque] = [
-                    'capturadas' => $hechas,
-                    'total' => $total,
-                    // Estado del parcial: sin captura (ninguna), completo (todos los alumnos) o incompleto (faltan algunos).
-                    'estado' => match (true) {
-                        $hechas === 0 => 'sin_captura',
-                        $hechas >= $total => 'completo',
-                        default => 'incompleto',
-                    },
-                ];
+                $bloques[$bloque] = ['capturadas' => $hechas, 'total' => $total, 'estado' => $this->estadoDeAvance($hechas, $total)];
             }
 
             return [
                 'id_grupo' => (int) $clase->id_grupo,
+                'id_oferta' => null,
                 'grupo' => $clase->grupo_nombre,
                 'id_materia' => (int) $clase->id_materia,
                 'clave' => $clase->materia_clave,
@@ -268,5 +352,40 @@ class CalificacionController extends Controller
                 'bloques' => $bloques,
             ];
         })->all();
+    }
+
+    // Una fila por cada oferta de CA/FL que el docente imparte en el periodo ("CA 1.º", grupo de opción), con su avance de captura.
+    // Mismas llaves que las filas de grupo, con id_grupo vacío e id_oferta con el número de la oferta.
+    private function avanceDeOfertas(Docente $docente, PeriodoEscolar $periodo): array
+    {
+        return $docente->ofertas()
+            ->delPeriodo($periodo->id)
+            ->with('materia.opcion')
+            ->get()
+            ->sortBy(fn ($oferta) => $oferta->materia->tipo . '-' . $oferta->materia->semestre)
+            ->map(function ($oferta) {
+                $materia = $oferta->materia;
+                $total = count($oferta->alumnosParaCalificar());
+                $capturadas = $oferta->capturadasPorBloque();
+                $bloques = [];
+
+                foreach (Calificacion::BLOQUES as $bloque) {
+                    $bloques[$bloque] = ['capturadas' => $capturadas[$bloque], 'total' => $total, 'estado' => $this->estadoDeAvance($capturadas[$bloque], $total)];
+                }
+
+                return [
+                    'id_grupo' => null,
+                    'id_oferta' => $oferta->id,
+                    'grupo' => (OpcionCaFl::SIGLAS[$materia->tipo] ?? 'Opción') . " {$materia->semestre}.º, grupo de opción",
+                    'id_materia' => $materia->id,
+                    'clave' => $materia->clave,
+                    'materia' => $materia->nombre,
+                    'opcion' => $materia->opcion?->nombre,
+                    'alumnos' => $total,
+                    'bloques' => $bloques,
+                ];
+            })
+            ->values()
+            ->all();
     }
 }

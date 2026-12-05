@@ -19,6 +19,7 @@ use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController
 use App\Http\Controllers\Alumno\MisCalificacionesController;
 use App\Http\Controllers\CambioContrasenaController;
 use App\Http\Controllers\Docente\CalificacionController;
+use App\Http\Controllers\Docente\CriterioEvaluacionController;
 use App\Http\Controllers\Docente\MiHorarioController;
 use App\Http\Controllers\Docente\PerfilAcademicoController;
 use App\Http\Controllers\PasswordRecoveryController;
@@ -228,8 +229,19 @@ Route::middleware('auth')->group(function () {
             Route::put('perfil-academico', [PerfilAcademicoController::class, 'update'])->name('perfil.update');
 
             // Módulo 9: carga y edición de calificaciones por bloque (HU-11)
+            // Criterios de evaluación por materia y bloque (Plan 09): se definen antes de calificar
+            Route::prefix('calificaciones/criterios')->name('calificaciones.criterios.')->controller(CriterioEvaluacionController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('{materia}/copiar', 'copiar')->whereNumber('materia')->name('copiar');
+                Route::get('{materia}/{bloque}', 'edit')->whereNumber('materia')->where('bloque', '[1-3]')->name('edit');
+                Route::put('{materia}/{bloque}', 'update')->whereNumber('materia')->where('bloque', '[1-3]')->name('update');
+            });
+
             Route::prefix('calificaciones')->name('calificaciones.')->controller(CalificacionController::class)->group(function () {
                 Route::get('/', 'index')->name('index');
+                // Captura de una oferta de CA/FL (sin grupo, Plan 13)
+                Route::get('oferta/{oferta}/{bloque}', 'editOferta')->whereNumber('oferta')->where('bloque', '[1-3]')->name('oferta.edit');
+                Route::put('oferta/{oferta}/{bloque}', 'updateOferta')->whereNumber('oferta')->where('bloque', '[1-3]')->name('oferta.update');
                 Route::get('{grupo}/{materia}/{bloque}', 'edit')->whereNumber(['grupo', 'materia'])->where('bloque', '[1-3]')->name('edit');
                 Route::put('{grupo}/{materia}/{bloque}', 'update')->whereNumber(['grupo', 'materia'])->where('bloque', '[1-3]')->name('update');
             });

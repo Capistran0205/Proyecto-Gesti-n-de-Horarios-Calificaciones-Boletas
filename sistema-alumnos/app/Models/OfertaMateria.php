@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Support\Calificacion;
 
 /**
  * Oferta de CA/FL (Plan 13): la materia de una opción abierta en un periodo, con su docente, su cupo y su horario.
@@ -63,6 +64,48 @@ class OfertaMateria extends Model
     public function inscripciones(): Builder
     {
         return AlumnoMateria::where('id_periodo', $this->id_periodo)->where('id_materia', $this->id_materia);
+    }
+
+    /**
+     * Alumnos activos inscritos en la oferta, listos para calificar (RN-CAFL-11): [{id, matricula, nombre, grupo}], por apellido y nombre.
+     * Vienen de alumno_materia (periodo + materia) y pueden ser de varios grupos; "grupo" es su grupo vigente ("1°A") o vacío si no tiene.
+     * Un alumno dado de baja no aparece.
+     */
+    public function alumnosParaCalificar(): array
+    {
+        $usuarios = User::alumnos()->activos()
+            ->whereIn('id', $this->inscripciones()->select('id_alumno'))
+            ->orderBy('apellido_pat')
+            ->orderBy('apellido_mat')
+            ->orderBy('nombre')
+            ->get();
+
+        $grupos = Alumno::gruposVigentesDe($usuarios->pluck('id')->all());
+
+        return $usuarios->map(fn ($usuario) => [
+            'id' => $usuario->id,
+            'matricula' => $usuario->usuario,
+            'nombre' => $usuario->nombre_completo,
+            'grupo' => $grupos->get($usuario->id)?->nombre,
+        ])->all();
+    }
+
+    // Cuántas calificaciones lleva capturadas de cada bloque (de alumnos activos inscritos): [1 => n, 2 => n, 3 => n]
+    public function capturadasPorBloque(): array
+    {
+        $conteos = CalificacionAlumno::where('id_materia', $this->id_materia)
+            ->where('id_periodo', $this->id_periodo)
+            ->whereIn('id_alumno', User::alumnos()->activos()->whereIn('id', $this->inscripciones()->select('id_alumno'))->select('id'))
+            ->groupBy('bloque')
+            ->selectRaw('bloque, count(*) as total')
+            ->pluck('total', 'bloque');
+
+        $capturadas = [];
+        foreach (Calificacion::BLOQUES as $bloque) {
+            $capturadas[$bloque] = (int) ($conteos[$bloque] ?? 0);
+        }
+
+        return $capturadas;
     }
 
     // Cuántos alumnos tiene inscritos. Si la consulta trajo el conteo (inscritos_count, ver scopeConInscritos), lo usa sin consultar otra vez.

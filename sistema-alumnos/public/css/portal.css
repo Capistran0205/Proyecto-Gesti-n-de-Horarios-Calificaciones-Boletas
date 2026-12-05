@@ -439,3 +439,42 @@ h1 { font-size: 1.9rem; margin: 0 0 1.25rem; }
 .hor-celda.reservada-con-clase { box-shadow: inset 0 0 0 2px #e0a030; }
 .hor-leyenda i.reservada { border: 1px dashed #b9c0cc; background: repeating-linear-gradient(135deg, #f4f6fa, #f4f6fa 4px, #e8ecf3 4px, #e8ecf3 8px); }
 
+
+/* Mi currículum del alumno (Plan 13): elegir currículum ampliado / formación laboral y ver las opciones establecidas */
+.cur-seccion { margin-top: 1.8rem; }
+.cur-seccion-encabezado { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: .8rem; }
+.cur-seccion-encabezado h2 { margin: 0; font-size: 1.45rem; }
+.cur-vacia { padding: 1rem 1.2rem; font-size: .92rem; color: #3d4757; background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; }
+.cur-tabla { min-width: 980px; }
+.cur-tabla td { vertical-align: middle; }
+.cur-tabla input[type="radio"] { width: 1.3rem; height: 1.3rem; accent-color: #1f3a5f; cursor: pointer; }
+.cur-tabla input[type="radio"]:disabled { cursor: not-allowed; }
+.cur-tabla .sin-salto, .cur-tabla .insignia { white-space: nowrap; }
+.cur-fila-bloqueada { background: #fafafa; }
+.cur-fila-bloqueada td:not(:last-child) { opacity: .7; }
+.cur-estado-detalle { margin: .35rem 0 0; max-width: 17rem; font-size: .78rem; line-height: 1.35; color: #7a4b00; }
+.cur-barra { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; padding: .9rem 1.2rem; font-size: .92rem; background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; }
+.cur-barra.con-eleccion { background: #e8eef9; border-color: #c9d6ee; }
+.cur-tarjeta { padding: 1.2rem 1.4rem; background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; }
+.cur-tarjeta-titulo { display: flex; align-items: center; gap: .8rem; margin-bottom: 1rem; }
+.cur-tarjeta-titulo h3 { margin: 0; font-size: 1.35rem; }
+.cur-datos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem 1.5rem; margin-bottom: .9rem; }
+.cur-datos span { display: block; font-size: .8rem; color: #5b6573; }
+.cur-datos strong { display: block; margin-top: .15rem; font-size: 1rem; }
+.cur-meta { margin: 0 0 .9rem; font-size: .88rem; color: #5b6573; }
+.cur-tarjeta .aviso { margin-bottom: 0; }
+.cur-resumen-opcion { margin: 0 0 1rem; padding: .8rem 1rem; background: #f3f5f9; border: 1px solid #e1e5ec; border-radius: 8px; }
+.cur-resumen-opcion div { display: grid; grid-template-columns: 6rem 1fr; gap: .6rem; padding: .3rem 0; font-size: .92rem; }
+.cur-resumen-opcion dt { color: #5b6573; }
+.cur-resumen-opcion dd { margin: 0; font-weight: 700; }
+@media (max-width: 900px) {
+    .cur-datos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .cur-datos { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Mi horario del alumno: clases de currículum ampliado y formación laboral */
+.hor-celda.con-opcion { border-style: dashed; }
+.hor-celda .etiqueta-opcion { display: inline-block; width: auto; margin-bottom: .2rem; padding: 0 .4rem; font-size: .68rem; font-weight: 700; color: #1f3a5f; background: #dde8f7; border-radius: 4px; }
+.hor-fila-materia .etiqueta-opcion { display: inline-block; padding: .05rem .45rem; font-size: .72rem; font-weight: 700; color: #1f3a5f; background: #dde8f7; border-radius: 4px; }

@@ -187,7 +187,11 @@ Hallazgos al revisar los Excel (detalle en `claude/catalogo_ca_fl.md`):
 
 Decisiones tomadas en la etapa A: bloque común reservado (pregunta 2 → sí); la CA elegida se cursa en 1.º y 2.º (pregunta 1); DANZA y Turismo quedan como opción de CA y FL (7 h); área "Currículum ampliado" nueva y FL reutiliza "Formación para el Trabajo"; se cargan las 24 opciones.
 
-Pendiente: **B** (alumno elige y ve su horario), **C** (admin corrige la opción del alumno; superusuario amplía el cupo), **D** (calificaciones sin grupo y requisitos de boleta). Aún no existe cerrar/eliminar una oferta.
+**Etapa B (el alumno elige y ve su horario) — terminada (5-dic-2026).** Pantalla "Mi currículum" (`alumno/curriculo`, `Alumno\MiCurriculoController`, rutas `alumno.curriculo.index` y `.store`), servicios `EleccionCaFlService` (elegir con bloqueo de alumno y oferta, cupo, choque, revalidación) y `ChoqueHorarioService`, `EleccionOpcionRequest`; `Alumno::tipoPorElegir()`, `opcionDeTipo()` y `clasesDelPeriodo()`; `OfertaMateria::horarioCompleto()` y `scopeParaElegir()`. "Mi horario" muestra las clases de la opción junto a las del grupo con la marca "CA/FL" y una lista de sus opciones; tarjeta "Mi currículum" en el panel del alumno. Cubre los criterios 1 a 4 y 9.
+
+Reglas de la etapa B: la CA se elige solo en 1.º y la FL solo en 3.º (en otros semestres sin opción la corrige el administrador, etapa C); la elección es única; solo se muestran las ofertas del periodo vigente, del semestre del alumno y con el horario completo (clases ≥ horas a la semana); el alumno necesita grupo en el periodo vigente; "Últimos lugares" cuando quedan 5 o menos. Si el alumno no ve nada para elegir, casi siempre es porque el administrador no ha abierto ofertas con horario completo (o no se corrió `CatalogoCaFlSeeder`).
+
+Pendiente: **C** (admin corrige la opción del alumno; superusuario amplía el cupo), **D** (calificaciones sin grupo y requisitos de boleta). Aún no existe cerrar/eliminar una oferta.
 
 ## 11. Preguntas abiertas
 

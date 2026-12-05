@@ -39,12 +39,42 @@ class MiHorarioController extends Controller
         // Valores iniciales: sin clases ni materias. Se llenan solo si el alumno está en un grupo.
         $cuadricula = [];
         $materias = [];
+        $opciones = [];
+        $sinClases = false;
 
         // Solo si el alumno está en un grupo hay un horario que mostrar.
         if ($grupo) {
-            // Clases del grupo acomodadas por día y bloque, para que la pantalla ponga cada una en su celda. Cada clase trae la clave de la materia,
-            // el docente, el edificio y el salón (se leen de la vista de la base de datos vw_horario_alumno).
-            $cuadricula = DetalleHorarioGrupo::cuadriculaDe($grupo->clasesParaAlumno());
+            // Clases del alumno acomodadas por día y bloque, para que la pantalla ponga cada una en su celda: las de su grupo y las de su
+            // currículum ampliado o formación laboral (Plan 13). Cada clase trae la clave de la materia, el docente, el edificio y el salón
+            // (se leen de la vista de la base de datos vw_horario_alumno_completo); las de una opción traen id_oferta.
+            $clases = $perfil->clasesDelPeriodo($periodo->id);
+            $cuadricula = DetalleHorarioGrupo::cuadriculaDe($clases);
+
+            // Aviso de "sin horario": el grupo todavía no tiene clases propias (las de la opción no cuentan)
+            $sinClases = $clases->whereNotNull('id_grupo')->isEmpty();
+
+            // Lista "Mis opciones": las materias de CA/FL en que está inscrito en este periodo, con sus horas y el docente de la oferta
+            $opciones = $perfil->inscripcionesOpcion()
+                ->where('id_periodo', $periodo->id)
+                ->with('materia.opcion')
+                ->get()
+                ->map(function ($inscripcion) use ($clases) {
+                    $materia = $inscripcion->materia;
+                    $docente = $clases->firstWhere('id_materia', $materia->id)?->docente_nombre;
+
+                    return [
+                        'clave' => $materia->clave,
+                        'nombre' => $materia->nombre,
+                        'siglas' => $materia->opcion->siglas,
+                        'opcion' => $materia->opcion->nombre,
+                        'docente' => $docente,
+                        'horas' => $materia->horas_semana,
+                        'con_horario' => $docente !== null,
+                    ];
+                })
+                ->sortBy('siglas')
+                ->values()
+                ->all();
 
             // Lista "Materias del grupo": las materias que le corresponden por semestre y especialidad (tengan o no clase todavía),
             // con su nombre y sus horas a la semana.
@@ -63,7 +93,8 @@ class MiHorarioController extends Controller
             'grupo' => $grupo,
             'cuadricula' => $cuadricula,
             'materias' => $materias,
-            'sinClases' => $grupo !== null && $cuadricula === [],
+            'opciones' => $opciones,
+            'sinClases' => $grupo !== null && $sinClases,
         ]);
     }
 }

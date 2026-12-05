@@ -75,6 +75,37 @@ class Alumno extends Model
         return $this->hasMany(AlumnoMateria::class, 'id_alumno', 'id_alumno');
     }
 
+    // Tipo de opción que le toca elegir ahora (OpcionCaFl::TIPO_CA o TIPO_FL): la CA en 1.º y la FL en 3.º, solo si todavía no la tiene.
+    // Devuelve null si no le toca elegir nada (RN-CAFL-03: después, solo el administrador la registra o corrige).
+    public function tipoPorElegir(): ?int
+    {
+        foreach ([OpcionCaFl::TIPO_CA => 'id_opcion_ca', OpcionCaFl::TIPO_FL => 'id_opcion_fl'] as $tipo => $columna) {
+            if ($this->semestre === OpcionCaFl::SEMESTRES[$tipo][0] && $this->{$columna} === null) {
+                return $tipo;
+            }
+        }
+
+        return null;
+    }
+
+    // Opción que el alumno tiene registrada de un tipo (CA o FL), o null si todavía no la tiene
+    public function opcionDeTipo(int $tipo): ?OpcionCaFl
+    {
+        return $tipo === OpcionCaFl::TIPO_CA ? $this->opcionCa : $this->opcionFl;
+    }
+
+    // Todas las clases del alumno en un periodo: las de su grupo y las de sus opciones de CA/FL, ordenadas por día y bloque.
+    // Se leen de la vista vw_horario_alumno_completo; las de una opción traen id_oferta, las del grupo traen id_grupo.
+    public function clasesDelPeriodo(int $idPeriodo): Collection
+    {
+        return DB::table('vw_horario_alumno_completo')
+            ->where('id_alumno', $this->id_alumno)
+            ->where('id_periodo', $idPeriodo)
+            ->orderBy('dia_semana')
+            ->orderBy('bloque')
+            ->get();
+    }
+
     // Todas las calificaciones capturadas del alumno (de cualquier materia, parcial y periodo)
     public function calificaciones(): HasMany
     {

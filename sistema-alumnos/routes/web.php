@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\MateriaDocenteController;
 use App\Http\Controllers\Admin\OfertaMateriaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Alumno\BoletaController;
+use App\Http\Controllers\Alumno\MiCurriculoController;
 use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController;
 use App\Http\Controllers\Alumno\MisCalificacionesController;
 use App\Http\Controllers\CambioContrasenaController;
@@ -223,6 +224,10 @@ Route::middleware('auth')->group(function () {
         Route::middleware('rol:3')->prefix('alumno')->name('alumno.')->group(function () {
             Route::get('horario', [MiHorarioAlumnoController::class, 'index'])->name('horario.index');
             Route::get('calificaciones', [MisCalificacionesController::class, 'index'])->name('calificaciones.index'); // HU-13
+
+            // Plan 13: el alumno elige su currículum ampliado (1.º) o su formación laboral (3.º) y consulta lo que ya tiene
+            Route::get('curriculo', [MiCurriculoController::class, 'index'])->name('curriculo.index');
+            Route::post('curriculo', [MiCurriculoController::class, 'store'])->name('curriculo.store');
 
             // Módulo 11: boleta final de semestre en PDF (HU-14)
             Route::get('boleta', [BoletaController::class, 'index'])->name('boleta.index');

@@ -68,6 +68,13 @@ class OfertaMateria extends Model
         return (int) ($this->inscritos_count ?? $this->inscripciones()->count());
     }
 
+    // ¿Ya tiene todas las horas a la semana de su materia en el horario? Solo las ofertas completas se le ofrecen al alumno.
+    // Si la consulta trajo el conteo (clases_count, ver scopeParaElegir), lo usa sin consultar otra vez.
+    public function horarioCompleto(): bool
+    {
+        return (int) ($this->clases_count ?? $this->clases()->count()) >= $this->materia->horas_semana;
+    }
+
     // Lugares libres (nunca baja de 0). La inscripción automática puede rebasar el cupo (RN-CAFL-06): entonces vale 0.
     public function lugaresDisponibles(): int
     {
@@ -114,6 +121,17 @@ class OfertaMateria extends Model
     public function scopeDelPeriodo(Builder $consulta, int $idPeriodo): Builder
     {
         return $consulta->where('oferta_materia.id_periodo', $idPeriodo);
+    }
+
+    // Filtro: ofertas del periodo que un alumno puede elegir: de materias activas del tipo y semestre que le toca.
+    // Trae ya sus inscritos, su conteo de clases y lo necesario para mostrarlas (opción, docente y clases).
+    public function scopeParaElegir(Builder $consulta, int $idPeriodo, int $tipo, int $semestre): Builder
+    {
+        return $consulta->delPeriodo($idPeriodo)
+            ->whereHas('materia', fn (Builder $q) => $q->where('tipo', $tipo)->where('semestre', $semestre)->where('estado', Materia::ESTADO_ACTIVA))
+            ->conInscritos()
+            ->withCount('clases')
+            ->with(['materia.opcion', 'docente.usuario', 'clases']);
     }
 
     // Agrega a cada oferta su número de inscritos (inscritos_count) en la misma consulta

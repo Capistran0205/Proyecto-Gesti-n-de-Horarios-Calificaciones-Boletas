@@ -40,7 +40,16 @@
             <div class="aviso advertencia">Tu grupo aún no tiene horario asignado.</div>
         @endif
 
-        {{-- Cuadrícula de la semana: cada celda muestra la clave de la materia, el docente y el aula. Las horas sin clase llevan un guion y los descansos son filas fijas --}}
+        {{-- Si todavía le toca elegir su currículum ampliado o su formación laboral (Plan 13), se le avisa y se le lleva a elegirla --}}
+        @if ($perfil->tipoPorElegir() !== null)
+            <div class="aviso advertencia aviso-ancho">
+                Todavía no eliges tu {{ $perfil->tipoPorElegir() === \App\Models\OpcionCaFl::TIPO_CA ? 'currículum ampliado' : 'formación laboral' }}.
+                <a href="{{ route('alumno.curriculo.index') }}"><strong>Elígela aquí</strong></a>; al hacerlo aparecerá en tu horario.
+            </div>
+        @endif
+
+        {{-- Cuadrícula de la semana: cada celda muestra la clave de la materia, el docente y el aula. Las horas sin clase llevan un guion y los descansos son filas fijas.
+             Las clases de tu currículum ampliado o formación laboral aparecen junto a las de tu grupo, marcadas con "CA/FL" --}}
         <x-horario-cuadricula :cuadricula="$cuadricula" modo="alumno" />
 
         {{-- Lista de las materias del grupo con su nombre completo y sus horas a la semana (en la cuadrícula solo aparece la clave) --}}
@@ -58,6 +67,24 @@
                 <p class="ayuda">Tu grupo aún no tiene materias que le correspondan.</p>
             @endforelse
         </div>
+
+        {{-- Materias de currículum ampliado y formación laboral en que está inscrito este periodo (si no tiene, no se muestra) --}}
+        @if (count($opciones) > 0)
+            <div class="hor-tarjeta hor-lista-materias">
+                <h2>Mi currículum ampliado y formación laboral</h2>
+                @foreach ($opciones as $opcion)
+                    <div class="hor-fila-materia solo-dos">
+                        <strong>{{ $opcion['clave'] }}</strong>
+                        <span>
+                            <span class="etiqueta-opcion">{{ $opcion['siglas'] }}</span>
+                            {{ $opcion['nombre'] }}
+                            <br><span class="tenue-celda">{{ $opcion['docente'] ?? 'Docente y horario por definir' }}</span>
+                        </span>
+                        <span class="horas">{{ $opcion['horas'] }} h a la semana</span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
     @endif
 </div>
 @endsection

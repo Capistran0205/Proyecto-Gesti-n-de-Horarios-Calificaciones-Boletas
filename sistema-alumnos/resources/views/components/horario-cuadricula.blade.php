@@ -46,7 +46,12 @@
                             <td>
                                 {{-- Con clase: el color depende de la materia (para distinguirlas); se muestra la clave, el docente o el grupo según el modo, y el aula. Al pasar el cursor se ve el nombre completo --}}
                                 @if ($clase)
-                                    <div class="hor-celda estatica color-{{ $clase['id_materia'] % 6 }}" title="{{ $clase['materia_nombre'] }}">
+                                    {{-- Las clases de una opción de currículum ampliado o formación laboral (Plan 13) traen id_oferta: se marcan con "CA/FL" y borde punteado --}}
+                                    @php $esOpcion = ! empty($clase['id_oferta']); @endphp
+                                    <div class="hor-celda estatica color-{{ $clase['id_materia'] % 6 }} {{ $esOpcion ? 'con-opcion' : '' }}" title="{{ $clase['materia_nombre'] }}{{ $esOpcion ? ' (currículum ampliado / formación laboral)' : '' }}">
+                                        @if ($esOpcion)
+                                            <span class="etiqueta-opcion">CA/FL</span>
+                                        @endif
                                         <strong>{{ $clase['materia_clave'] }}</strong>
                                         {{-- Modo alumno: se ve el nombre del docente; modo docente: se ve el grupo --}}
                                         @if ($modo === 'alumno')

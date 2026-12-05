@@ -32,6 +32,7 @@
         ],
         3 => [
             ['Mi horario', 'Consultar el horario de tu grupo: materia, docente y aula de cada clase.', route('alumno.horario.index')],
+            ['Mi currículum', 'Elegir tu currículum ampliado (1.º semestre) o tu formación laboral (3.º) y consultar las opciones que ya tienes.', route('alumno.curriculo.index')],
             ['Mis calificaciones', 'Consultar tus calificaciones por bloque y la final de cada materia.', route('alumno.calificaciones.index')],
         ],
         // Cualquier otro rol no tiene opciones.

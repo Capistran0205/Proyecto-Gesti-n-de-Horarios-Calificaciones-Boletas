@@ -32,6 +32,7 @@
             <div><dt>Periodo</dt><dd>{{ $grupo->periodo->nombre }}</dd></div>
             <div><dt>Semestre</dt><dd>{{ $grupo->semestre }}</dd></div>
             <div><dt>Especialidad</dt><dd>{{ $grupo->especialidad->descripcion ?? '—' }}</dd></div>
+            <div><dt>Aula</dt><dd>{{ $grupo->salon?->etiqueta ?? 'Sin aula fija' }}</dd></div>
             <div><dt>Capacidad máxima</dt><dd>{{ $grupo->capacidad_max }} alumnos</dd></div>
         </dl>
         <div class="barra-cupo-texto">

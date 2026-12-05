@@ -98,7 +98,7 @@ class HorarioGrupoController extends Controller
     // Si el periodo todavía permite cambios, crea la hoja de horario del grupo cuando aún no existe.
     public function edit(Grupo $grupo)
     {
-        $grupo->load(['periodo', 'especialidad']);
+        $grupo->load(['periodo', 'especialidad', 'salon']);
         // Solo se puede modificar el horario de un periodo vigente o futuro; si ya terminó, la pantalla es solo de consulta.
         $editable = $grupo->permiteEditarHorario();
 
@@ -118,7 +118,7 @@ class HorarioGrupoController extends Controller
             'resumen' => $this->validador->resumenHorasGrupoPlano($grupo),
             // Materias que se pueden poner en este grupo: las activas de su semestre (y de su especialidad, en 5.º y 6.º).
             'materias' => Materia::activas()->paraGrupo($grupo->semestre, $grupo->id_especialidad)->orderBy('clave')->get(),
-            // Todas las aulas, para elegir en cuál se da la clase.
+            // Todas las aulas, para elegir en cuál se da la clase. Si el grupo tiene aula fija, la pantalla no las ofrece: usa $grupo->salon.
             'salones' => Salon::orderBy('edificio')->orderBy('descripcion')->get(),
         ]);
     }

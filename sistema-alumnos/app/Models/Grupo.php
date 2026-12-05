@@ -33,7 +33,8 @@ class Grupo extends Model
     const UPDATED_AT = 'fecha_modificacion';
 
     // Datos que se pueden llenar al registrar o modificar un grupo
-    protected $fillable = ['id_especialidad', 'id_periodo', 'semestre', 'letra', 'capacidad_max'];
+    // (id_salon es el aula fija del grupo en el periodo; los grupos anteriores a ese cambio la tienen vacía)
+    protected $fillable = ['id_especialidad', 'id_periodo', 'semestre', 'letra', 'capacidad_max', 'id_salon'];
 
     // Al leer estos datos de la base, se convierten a números enteros
     protected function casts(): array
@@ -43,7 +44,60 @@ class Grupo extends Model
             'id_periodo' => 'integer',
             'semestre' => 'integer',
             'capacidad_max' => 'integer',
+            'id_salon' => 'integer',
         ];
+    }
+
+    // Aula fija del grupo durante todo el periodo (vacía en los grupos anteriores, cuya aula va por clase)
+    public function salon(): BelongsTo
+    {
+        return $this->belongsTo(Salon::class, 'id_salon');
+    }
+
+    // ¿El grupo tiene aula fija? Si la tiene, todas sus clases se dan en ella; si no (grupos anteriores), cada clase lleva su aula.
+    public function tieneAulaFija(): bool
+    {
+        return $this->id_salon !== null;
+    }
+
+    /**
+     * Cambia el aula fija del grupo y mueve todas sus clases a la nueva aula, en una sola transacción.
+     * Si en alguna hora del grupo la nueva aula ya está ocupada por otro grupo del periodo, no cambia nada y devuelve los choques:
+     * [['grupo' => '1°B', 'dia' => 2, 'bloque' => 3], ...]. Devuelve [] si el cambio se hizo.
+     * Bloquea primero el horario del grupo y luego el aula (el mismo orden que la captura manual y la generación automática).
+     */
+    public function cambiarAula(int $idSalon): array
+    {
+        return DB::transaction(function () use ($idSalon) {
+            DB::table('horario_grupo')->insertOrIgnore(['id_grupo' => $this->id]);
+            $horario = HorarioGrupo::where('id_grupo', $this->id)->lockForUpdate()->firstOrFail();
+            Salon::whereKey($idSalon)->lockForUpdate()->first();
+
+            // Horas del grupo y clases de OTROS grupos del periodo en la aula nueva en esas mismas horas
+            $choques = DetalleHorarioGrupo::delPeriodo($this->id_periodo)
+                ->where('id_salon', $idSalon)
+                ->where('id_horario_grupo', '!=', $horario->id)
+                ->whereExists(fn ($q) => $q->select(DB::raw(1))
+                    ->from('detalle_horario_grupo as propia')
+                    ->where('propia.id_horario_grupo', $horario->id)
+                    ->whereColumn('propia.dia_semana', 'detalle_horario_grupo.dia_semana')
+                    ->whereColumn('propia.bloque', 'detalle_horario_grupo.bloque'))
+                ->with('horario.grupo')
+                ->orderBy('dia_semana')
+                ->orderBy('bloque')
+                ->get()
+                ->map(fn ($clase) => ['grupo' => $clase->horario->grupo->nombre_grupo, 'dia' => $clase->dia_semana, 'bloque' => $clase->bloque])
+                ->all();
+
+            if ($choques !== []) {
+                return $choques;
+            }
+
+            DetalleHorarioGrupo::where('id_horario_grupo', $horario->id)->update(['id_salon' => $idSalon]);
+            $this->update(['id_salon' => $idSalon]);
+
+            return [];
+        });
     }
 
     // Periodo escolar al que pertenece el grupo

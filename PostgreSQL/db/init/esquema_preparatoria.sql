@@ -196,6 +196,9 @@ CREATE TABLE grupo (
     letra              CHAR(1)   NOT NULL CHECK (letra ~ '^[A-Z]$'),
     -- Tope del administrador: 40; el SuperUsuario puede subirlo
     capacidad_max      SMALLINT  NOT NULL DEFAULT 40 CHECK (capacidad_max > 0),
+    -- Aula fija del grupo durante todo el periodo. NULL en los grupos anteriores a este cambio
+    -- (su aula va por clase, en detalle_horario_grupo.id_salon); los grupos nuevos siempre la llevan.
+    id_salon           INTEGER   REFERENCES salon (id),
     fecha_registro     TIMESTAMP NOT NULL DEFAULT NOW(),
     fecha_modificacion TIMESTAMP NOT NULL DEFAULT NOW(),
     CONSTRAINT uq_grupo_periodo UNIQUE (id_periodo, semestre, letra),
@@ -290,6 +293,8 @@ CREATE INDEX idx_materia_especialidad      ON materia (id_especialidad);
 CREATE INDEX idx_materia_area_disciplinar  ON materia (id_area_disciplinar);
 CREATE INDEX idx_docente_materia_materia   ON docente_materia (id_materia);
 CREATE INDEX idx_grupo_especialidad        ON grupo (id_especialidad);
+-- Una aula por grupo en cada periodo (los NULL de los grupos anteriores no cuentan como repetidos)
+CREATE UNIQUE INDEX uq_grupo_periodo_salon ON grupo (id_periodo, id_salon);
 CREATE INDEX idx_detalle_grupo_alumno      ON detalle_grupo (id_alumno);
 CREATE INDEX idx_dhg_docente_dia_bloque    ON detalle_horario_grupo (id_docente, dia_semana, bloque);
 CREATE INDEX idx_dhg_salon_dia_bloque      ON detalle_horario_grupo (id_salon, dia_semana, bloque);

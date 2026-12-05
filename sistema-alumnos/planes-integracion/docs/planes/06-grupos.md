@@ -10,6 +10,7 @@
 ## Reglas de negocio
 - Un grupo = periodo + semestre + letra (A–Z), único por `(id_periodo, semestre, letra)`.
 - Grupos de 5.º y 6.º son de especialidad: `id_especialidad` obligatoria; en 1.º–4.º, vacía (`CHECK`).
+- **Aula fija:** cada grupo nuevo tiene **una sola aula durante todo el periodo** (`grupo.id_salon`, aula normal, obligatoria al registrar). Una aula por grupo en cada periodo (índice único `uq_grupo_periodo_salon`); en el alta solo se ofrecen las aulas normales libres del periodo elegido (listbox). El aula se puede cambiar al modificar el grupo: sus clases se mueven con ella y, si choca con otro grupo, no se cambia nada. Los grupos anteriores a este cambio quedan con `id_salon` vacío (su aula va por clase) y no se les asigna. Un aula que es el aula fija de un grupo no puede pasar a "especial".
 - **Capacidad:** el administrador crea grupos con tope de 40 (no puede subirlo). Solo el SuperUsuario modifica `capacidad_max`, sin límite superior, y nunca por debajo de los alumnos ya inscritos.
 - **Asignar alumnos:** solo alumnos activos, del **mismo semestre** que el grupo y, en grupos de especialidad, de la **misma especialidad**.
 - Un alumno solo puede estar en **un grupo por periodo**.
@@ -19,13 +20,13 @@
 
 ## Capa Modelo
 - `Grupo`: `$table = 'grupo'`, fechas mapeadas.
-  - Relaciones: `periodo()`, `especialidad()`, `alumnos()` (`belongsToMany` Alumno vía `detalle_grupo`, claves `id_grupo`/`id_alumno`), `horario()` (`hasOne` HorarioGrupo, Plan 07).
-  - Métodos/accessors: `nombre_grupo` (p. ej. `"5A"` + siglas si aplica), `lugaresDisponibles()`, `estaLleno()`.
+  - Relaciones: `periodo()`, `especialidad()`, `salon()` (aula fija), `alumnos()` (`belongsToMany` Alumno vía `detalle_grupo`, claves `id_grupo`/`id_alumno`), `horario()` (`hasOne` HorarioGrupo, Plan 07).
+  - Métodos/accessors: `nombre_grupo` (p. ej. `"5A"` + siglas si aplica), `lugaresDisponibles()`, `estaLleno()`, `tieneAulaFija()` y `cambiarAula($idSalon)` (cambia el aula del grupo y de todas sus clases en una transacción; devuelve los choques si los hay). `Salon::libresParaPeriodo()` da las aulas normales sin grupo en un periodo.
   - Scope `delPeriodo($idPeriodo)`.
 - `DetalleGrupo` solo si hace falta; con `belongsToMany` normalmente basta.
 
 ## Capa Controlador
-- `Admin\GrupoController`: `index` (filtro por periodo y semestre), `create`, `store`, `show` (con alumnos inscritos), `edit`, `update`. En `store` la capacidad siempre es 40.
+- `Admin\GrupoController`: `index` (filtro por periodo y semestre), `create`, `store`, `show` (con alumnos inscritos), `edit`, `update`. En `store` la capacidad siempre es 40 y se guarda el aula fija; en `update` un cambio de aula llama a `Grupo::cambiarAula` dentro de la misma transacción (todo o nada). `StoreGrupoRequest`/`UpdateGrupoRequest` validan `id_salon` (aula normal, sin otro grupo del periodo); en grupos anteriores sin aula fija no se pide.
 - `Admin\GrupoAlumnoController`:
   - `create`: lista de alumnos elegibles (activos, mismo semestre, misma especialidad, sin grupo en ese periodo).
   - `store`: recibe un array de `id_alumno`; valida elegibilidad y capacidad **dentro de una transacción** con `lockForUpdate()` sobre el grupo para evitar rebasar el cupo con dos capturas simultáneas.

@@ -6,7 +6,7 @@ use App\Http\Requests\Concerns\ValidaGrupo;
 use App\Models\PeriodoEscolar;
 use Illuminate\Foundation\Http\FormRequest;
 
-// Revisa los datos del formulario "Nuevo grupo". La capacidad no se recibe: el administrador siempre crea el grupo con 40
+// Revisa los datos del formulario "Nuevo grupo", incluida el aula fija del grupo. La capacidad no se recibe: el administrador siempre crea el grupo con 40
 // y el controlador la fija (solo el SuperUsuario puede cambiarla después).
 class StoreGrupoRequest extends FormRequest
 {
@@ -27,6 +27,7 @@ class StoreGrupoRequest extends FormRequest
             'semestre' => $this->reglasSemestre(),
             'letra' => $this->reglasLetra($this->input('id_periodo')),
             'id_especialidad' => $this->reglasEspecialidad(),
+            'id_salon' => $this->reglasAula($this->input('id_periodo')), // Aula fija del grupo: normal y sin otro grupo en ese periodo
         ];
     }
 

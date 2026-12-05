@@ -116,6 +116,11 @@ class ClaseHorarioController extends Controller
     // Devuelve los errores, los avisos y la clase guardada (vacía si hubo errores).
     private function guardar(Grupo $grupo, array $datos, ?DetalleHorarioGrupo $clase): array
     {
+        // Si el grupo tiene aula fija, todas sus clases van en ella (el panel ya no pide aula; si llegara otra, se ignora)
+        if ($grupo->tieneAulaFija()) {
+            $datos['id_salon'] = $grupo->id_salon;
+        }
+
         return DB::transaction(function () use ($grupo, $datos, $clase) {
             // Primero se crea el horario del grupo si todavía no existe y se bloquea. Los bloqueos siempre se toman en el mismo orden para que no se atoren entre sí.
             DB::table('horario_grupo')->insertOrIgnore(['id_grupo' => $grupo->id]);

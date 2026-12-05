@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\Grupo;
 use App\Models\Salon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,7 +31,15 @@ class UpdateSalonRequest extends FormRequest
                 Rule::unique('salon', 'descripcion')->where('edificio', $this->input('edificio'))->ignore($idSalon),
             ],
             'edificio' => ['required', 'string', 'max:20', Rule::in(Salon::edificios())], // Obligatorio y debe ser uno de los edificios o zonas de la lista desplegable (config/edificios.php)
-            'tipo' => ['required', 'integer', Rule::in(array_keys(Salon::TIPOS))], // Obligatorio y debe ser uno de los tipos de aula (normal o especial)
+            'tipo' => [
+                'required', 'integer', Rule::in(array_keys(Salon::TIPOS)), // Obligatorio y debe ser uno de los tipos de aula (normal o especial)
+                // Un aula que es el aula fija de algún grupo debe seguir siendo normal (las especiales no pueden ser el aula de un grupo)
+                function (string $atributo, mixed $valor, \Closure $falla) use ($idSalon) {
+                    if ((int) $valor === Salon::TIPO_ESPECIAL && Grupo::where('id_salon', $idSalon)->exists()) {
+                        $falla('Esta aula es el aula fija de un grupo: no puede cambiarse a aula especial.');
+                    }
+                },
+            ],
         ];
     }
 

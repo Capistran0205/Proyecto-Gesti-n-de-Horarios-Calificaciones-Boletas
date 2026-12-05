@@ -49,6 +49,8 @@ class GeneradorHorario
      * Genera el horario del grupo y lo guarda. Devuelve ['creadas' => n, 'pendientes' => [{id_materia, clave, nombre, faltan, motivo}]].
      * Todo ocurre en una sola transacción con los mismos bloqueos (y en el mismo orden) que la captura manual:
      * horario del grupo, luego docentes y luego aulas; así no choca con alguien que esté capturando al mismo tiempo.
+     * Aula: si el grupo tiene aula fija, todas las clases van en ella (solo choca con clases de grupos anteriores, que llevan aula por clase);
+     * si no la tiene, se busca aula libre celda por celda (se prefiere la que el grupo ya usa más).
      */
     public function generar(Grupo $grupo, string $modo): array
     {
@@ -67,12 +69,20 @@ class GeneradorHorario
             $idsDocentes = collect($candidatos)->flatten()->unique()->sort()->values()->all();
 
             $docentes = Docente::with('usuario')->whereIn('id_docente', $idsDocentes)->orderBy('id_docente')->lockForUpdate()->get()->keyBy('id_docente');
-            $aulas = Salon::where('tipo', Salon::TIPO_NORMAL)->orderBy('id')->lockForUpdate()->get()
+            // Si el grupo tiene aula fija, todas sus clases van en ella: es la única aula que se bloquea y se considera.
+            // Los grupos anteriores a ese cambio (sin aula fija) siguen buscando aula libre celda por celda entre las normales.
+            $aulas = Salon::when(
+                $grupo->tieneAulaFija(),
+                fn ($consulta) => $consulta->whereKey($grupo->id_salon),
+                fn ($consulta) => $consulta->where('tipo', Salon::TIPO_NORMAL)
+            )->orderBy('id')->lockForUpdate()->get()
                 ->sortBy(fn ($aula) => $aula->edificio . ' ' . $aula->descripcion)
                 ->values();
 
             // 3) Situación actual del periodo: qué celdas, docentes y aulas ya están ocupados.
             $estado = $this->estadoInicial($grupo, $horario);
+            // Nombre del aula fija (si la hay), para explicar en los pendientes que es el aula del grupo la que no está libre.
+            $estado['aulaFija'] = $grupo->tieneAulaFija() ? $aulas->first()?->etiqueta : null;
 
             // Horas que le faltan a cada materia (sin rebasar nunca sus horas a la semana).
             $faltan = [];
@@ -137,6 +147,7 @@ class GeneradorHorario
             'clasesPorDia' => [],        // [día => horas] del grupo
             'usoAula' => [],             // [id_salon => horas] del grupo (para preferir siempre la misma aula)
             'nuevas' => [],              // clases que este intento propone crear
+            'aulaFija' => null,          // nombre del aula fija del grupo (null si el grupo no la tiene)
         ];
 
         $clases = DetalleHorarioGrupo::delPeriodo($grupo->id_periodo)
@@ -254,9 +265,11 @@ class GeneradorHorario
             }
 
             if ($colocadas < $faltan) {
+                // Con aula fija, lo que debe estar libre es el aula del grupo; sin ella, cualquier aula normal.
+                $aula = $estado['aulaFija'] ? "el aula del grupo ({$estado['aulaFija']}) libre" : 'un aula libre';
                 $motivos[] = $sinPlaza
                     ? "{$nombre} ya completó las horas de su plaza."
-                    : "No hay más horas en que coincidan la disponibilidad de {$nombre}, una celda libre del grupo y un aula libre"
+                    : "No hay más horas en que coincidan la disponibilidad de {$nombre}, una celda libre del grupo y {$aula}"
                         . ($maxPorDia === 1 ? ' (se reparte como máximo 1 hora por día).' : " (se reparte como máximo {$maxPorDia} horas por día).");
             }
 

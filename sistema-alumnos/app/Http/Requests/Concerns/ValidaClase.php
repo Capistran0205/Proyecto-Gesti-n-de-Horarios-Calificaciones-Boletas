@@ -2,6 +2,8 @@
 
 namespace App\Http\Requests\Concerns;
 
+use App\Models\Grupo;
+
 // Reglas del formulario de una clase del horario: que la materia, el docente y el aula existan y lleguen en el formato correcto.
 // Que la clase sea posible (sin choques, con el docente disponible, etc.) lo revisa el servicio ValidadorHorario.
 /**
@@ -11,12 +13,17 @@ namespace App\Http\Requests\Concerns;
 trait ValidaClase
 {
     // Reglas de los tres datos que se eligen en el panel de captura: materia, docente y aula (el día y el bloque se agregan en StoreClaseRequest).
+    // Si el grupo tiene aula fija, el aula ya no se elige: se toma la del grupo y lo que llegue se ignora (ver ClaseHorarioController).
     protected function reglasClase(): array
     {
+        $grupo = $this->route('grupo');
+        $aulaFija = $grupo instanceof Grupo && $grupo->tieneAulaFija();
+
         return [
             'id_materia' => ['required', 'integer', 'exists:materia,id'], // Obligatoria, un número, y debe ser una materia que exista
             'id_docente' => ['required', 'integer', 'exists:docente,id_docente'], // Obligatorio y debe ser un docente que exista
-            'id_salon' => ['required', 'integer', 'exists:salon,id'], // Obligatoria y debe ser un aula que exista
+            // Obligatoria y debe ser un aula que exista, salvo en los grupos con aula fija (no se envía)
+            'id_salon' => $aulaFija ? ['nullable'] : ['required', 'integer', 'exists:salon,id'],
         ];
     }
 

@@ -61,6 +61,38 @@ class Salon extends Model
         return $this->hasMany(DetalleHorarioGrupo::class, 'id_salon');
     }
 
+    // Grupos que tienen esta aula como aula fija (uno por periodo)
+    public function grupos(): HasMany
+    {
+        return $this->hasMany(Grupo::class, 'id_salon');
+    }
+
+    // Nombre completo del aula para mensajes y listas, por ejemplo "Edificio A · Aula 101". Se usa así: $salon->etiqueta
+    public function getEtiquetaAttribute(): string
+    {
+        return "{$this->edificio} · {$this->descripcion}";
+    }
+
+    // Filtro: solo aulas normales (las que pueden ser el aula fija de un grupo)
+    public function scopeNormales(Builder $consulta): Builder
+    {
+        return $consulta->where('tipo', self::TIPO_NORMAL);
+    }
+
+    // Aulas normales que todavía se pueden asignar a un grupo de un periodo: las que ningún grupo de ese periodo tiene como aula fija.
+    // Al modificar un grupo se manda su número para que su propia aula siga apareciendo en la lista. Salen ordenadas por edificio y nombre.
+    public static function libresParaPeriodo(int $idPeriodo, ?int $idGrupoActual = null): Builder
+    {
+        return self::normales()
+            ->whereNotIn('id', fn ($q) => $q->select('id_salon')
+                ->from('grupo')
+                ->where('id_periodo', $idPeriodo)
+                ->whereNotNull('id_salon')
+                ->when($idGrupoActual, fn ($q2) => $q2->where('id', '!=', $idGrupoActual)))
+            ->orderBy('edificio')
+            ->orderBy('descripcion');
+    }
+
     // Edificios o zonas que se pueden elegir en el formulario: los de config/edificios.php y, además, cualquiera que ya tenga aulas registradas
     // (así una aula existente en un edificio fuera de la lista no se queda sin poder editarse).
     public static function edificios(): array

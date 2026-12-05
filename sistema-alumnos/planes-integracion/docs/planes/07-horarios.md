@@ -23,6 +23,7 @@ Al guardar una celda se valida, en este orden y con mensaje claro para cada caso
 4. **Disponibilidad:** el docente está disponible en ese día y bloque (`Docente::estaDisponible`).
 5. **Choque de docente:** no tiene otra clase en el mismo día y bloque en **otro grupo del mismo periodo**.
 6. **Choque de aula:** el aula no está ocupada en el mismo día y bloque en el mismo periodo.
+6 bis. **Aula fija del grupo:** si el grupo tiene aula fija (`grupo.id_salon`, ver Plan 06), todas sus clases se dan en ella: el panel de captura no pide aula, el servidor usa la del grupo y el validador rechaza cualquier otra. Los grupos anteriores a este cambio (sin aula fija) siguen eligiendo aula por clase. La regla 6 se conserva para los choques con esos grupos.
 7. **Tiempo completo (RN-HOR-01):** si `horas_plaza = 40`, máximo **3 materias distintas** en el periodo; la misma materia en varios grupos cuenta como una.
 
 Los choques 5 y 6 cruzan `detalle_horario_grupo → horario_grupo → grupo.id_periodo`.
@@ -44,7 +45,7 @@ Las clases deben coincidir con las horas de la materia y con la plaza del docent
 En la cuadrícula del grupo, la tarjeta "Generar horario automáticamente" (solo grupos de 1.º a 4.º; los de especialidad se arman a mano) acomoda las horas que le faltan a cada materia. La captura manual sigue disponible para todos los grupos.
 - **Modos:** *Completar lo que falta* (respeta las clases existentes) y *Rehacer desde cero* (quita las clases del grupo y genera todo, con confirmación).
 - **Reglas que respeta:** las mismas de la captura (1–7 y 10). Además, como límites duros solo en la generación: no rebasa `horas_semana` de la materia ni `horas_plaza` del docente (los avisos 8 y 9 no se provocan).
-- **Reparto:** máximo 1 hora de una materia por día (2 si la materia tiene más de 5 horas). Un solo docente por materia en el grupo. Aula automática: la que el grupo ya usa más; si está ocupada, la primera aula normal libre.
+- **Reparto:** máximo 1 hora de una materia por día (2 si la materia tiene más de 5 horas). Un solo docente por materia en el grupo. Aula: con aula fija, todas las clases van en el aula del grupo (solo puede chocar con clases de grupos anteriores); en grupos anteriores sin aula fija, la que el grupo ya usa más y, si está ocupada, la primera aula normal libre. "Rehacer" borra solo las clases del grupo y conserva su aula.
 - **Método:** acomodo voraz con hasta 30 intentos en distinto orden (semilla fija, resultado reproducible); se guarda el intento que más horas acomodó. Cada clase se revisa otra vez con `ValidadorHorario::validarClase()` antes de guardarse, en una transacción con los mismos bloqueos que la captura manual.
 - **Resultado parcial:** se guarda lo que sí cumple las reglas y se reporta cada materia con horas pendientes y su motivo; esas horas se completan a mano.
 - Archivos: `App\Services\GeneradorHorario`, `HorarioGrupoController::generar`, `GenerarHorarioRequest` y la ruta `POST admin/horarios/{grupo}/generar` (`admin.horarios.generar`).
@@ -87,6 +88,7 @@ Pide mockups de: listado de grupos con estado del horario, cuadrícula de captur
 - La celda se captura en un **panel lateral** (no modal ni selects en línea).
 - **En un grupo, cada materia la da un solo docente** (alcance por grupo; otro grupo puede tener otro docente). Al elegir la materia, el selector muestra solo al docente ya asignado. Cambiar de docente con varias clases ya asignadas se bloquea: hay que vaciar primero las demás clases de esa materia en el grupo (no hay cambio en cascada).
 - Las materias de aula especial **no** se restringen a aulas especiales (por ahora no importa).
+- **Cada grupo nuevo tiene una aula fija todo el periodo** (Plan 06): el panel lateral no muestra el selector de aula (solo "Aula del grupo", de lectura) y el generador no busca aula. Si se cambia el aula del grupo, sus clases se mueven con ella. Los 7 grupos anteriores se conservan con aula por clase.
 - **No** se copia el horario de un grupo a otro del mismo semestre (por ahora no es necesario).
 - Los horarios del docente y del alumno solo se consultan del periodo escolar vigente (Planes 08 y 10).
 - En el horario del alumno cada celda muestra clave de la materia, nombre completo del docente, edificio y salón (Plan 10).

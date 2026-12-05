@@ -45,6 +45,7 @@
                     <th>Grupo</th>
                     <th>Semestre</th>
                     <th>Especialidad</th>
+                    <th>Aula</th>
                     <th>Alumnos</th>
                     <th>Lugares libres</th>
                     <th>Acciones</th>
@@ -56,6 +57,8 @@
                         <td class="sin-salto"><strong>{{ $grupo->nombre_grupo }}</strong></td>
                         <td>{{ $grupo->semestre }}</td>
                         <td>{{ $grupo->especialidad->descripcion ?? '—' }}</td>
+                        {{-- Aula fija del grupo; los grupos anteriores a ese cambio no la tienen (su aula va por clase) --}}
+                        <td>{{ $grupo->salon?->etiqueta ?? '—' }}</td>
                         <td class="sin-salto">{{ $grupo->alumnos_count }} / {{ $grupo->capacidad_max }}</td>
                         <td>
                             @if ($grupo->estaLleno())
@@ -73,7 +76,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="vacio">
+                        <td colspan="7" class="vacio">
                             @if ($periodos->isEmpty())
                                 Aún no hay periodos escolares registrados: registra uno antes de crear grupos.
                             @else

@@ -27,6 +27,7 @@ El código real está en [`app/Services/GeneradorHorario.php`](../../../app/Serv
 | 4 | El docente está disponible ese día y bloque. |
 | 5 | El docente no tiene otra clase a esa hora en otro grupo del periodo. |
 | 6 | El aula no está ocupada a esa hora por otro grupo del periodo. |
+| 6 bis | Si el grupo tiene **aula fija** (`grupo.id_salon`), todas sus clases van en esa aula. |
 | 7 | Un docente de tiempo completo (40 h) da como máximo 3 materias distintas. |
 | 10 | En un grupo, cada materia la da un solo docente. |
 
@@ -45,7 +46,8 @@ PROCEDIMIENTO GenerarHorario(grupo, modo)            [controlador + GeneradorHor
  5       SI modo = "rehacer" ENTONCES borrar todas las clases del grupo
  6       materias ← materias activas del grupo (de su semestre), ordenadas por clave
  7       candidatos ← CandidatosPorMateria(grupo, materias)
- 8       BLOQUEAR a los docentes candidatos (en orden de id) y a las aulas normales
+ 8       BLOQUEAR a los docentes candidatos (en orden de id) y al aula: SI el grupo tiene aula fija, solo esa;
+         SI NO (grupo anterior a ese cambio), todas las aulas normales
  9       estado ← EstadoInicial(grupo)
 10       PARA CADA materia:  faltan[materia] ← horas_semana − horas que ya tiene en el grupo  (solo si es > 0)
 11       SI no falta ninguna ENTONCES  DEVOLVER (0 creadas, sin pendientes)
@@ -115,9 +117,10 @@ PROCEDIMIENTO SiguienteCelda(estado, docente, materia, maxPorDia)    [siguienteC
 58   DEVOLVER nada
 
 PROCEDIMIENTO ElegirAula(estado, celda)              [elegirAula]
+       (la lista de aulas es SOLO el aula fija del grupo, si la tiene; si no, todas las normales)
 59   PARA CADA aula que este grupo ya usa, de la más usada a la menos usada
-60       SI es un aula normal Y está libre en esa celda ENTONCES  DEVOLVERLA
-61   PARA CADA aula normal (ordenadas por edificio y nombre)
+60       SI está en la lista de aulas Y está libre en esa celda ENTONCES  DEVOLVERLA
+61   PARA CADA aula de la lista (ordenadas por edificio y nombre)
 62       SI está libre en esa celda ENTONCES  DEVOLVERLA
 63   DEVOLVER nada
 
@@ -150,7 +153,7 @@ PROCEDIMIENTO Guardar(grupo, mejor, faltan)          [guardar]
 | 5 | En modo `rehacer` se borran todas las clases del grupo; en modo `completar` no se toca nada. | `rehacer` parte de la cuadrícula vacía; `completar` respeta lo que el administrador ya capturó. |
 | 6 | Se obtienen las materias del grupo: activas, de su semestre y de tronco común, ordenadas por clave. | Son las únicas que se pueden poner en el horario (regla 2). |
 | 7 | Se calculan los docentes candidatos de cada materia (ver líneas 15 a 19). | Hay que saber quién puede dar cada materia antes de acomodar. |
-| 8 | Se bloquean los docentes candidatos (ordenados por id) y las aulas normales. | Para que otra captura simultánea no les asigne clases a la misma hora mientras se calcula. Ordenar por id evita bloqueos cruzados. |
+| 8 | Se bloquean los docentes candidatos (ordenados por id) y el aula: solo el aula fija del grupo si la tiene; si no (grupos anteriores), todas las aulas normales. | Para que otra captura simultánea no les asigne clases a la misma hora mientras se calcula. Ordenar por id evita bloqueos cruzados. |
 | 9 | Se arma el estado inicial: lo que ya está ocupado en todo el periodo (ver líneas 20 a 22). | Sin esto no se podrían evitar choques de docente ni de aula. |
 | 10 | Para cada materia se calcula cuántas horas le faltan: `horas_semana` menos las que ya tiene en el grupo. Solo se guardan las que faltan más de 0. | Así nunca se rebasan las horas de la materia (evita el aviso 8). Con `completar`, las clases ya capturadas descuentan; con `rehacer` el grupo parte de cero. |
 | 11 | Si no falta ninguna hora, se termina sin hacer nada y se avisa que el horario ya estaba completo. | Por eso, correr `completar` dos veces seguidas no crea nada la segunda vez. |
@@ -231,9 +234,11 @@ El acomodo es **voraz**: coloca clases una por una tomando siempre la primera op
 
 | Línea | Qué hace | Por qué |
 |---|---|---|
-| 59–60 | Primero intenta con las aulas que **este grupo ya usa**, de la más usada a la menos usada, siempre que sean aulas normales y estén libres en esa celda. | Se busca que el grupo quede, en lo posible, siempre en el mismo salón. |
-| 61–62 | Si no, toma la primera aula normal libre, ordenada por edificio y nombre. | Es una elección sencilla y repetible. |
+| 59–60 | Primero intenta con las aulas que **este grupo ya usa**, de la más usada a la menos usada, siempre que estén en la lista de aulas y libres en esa celda. | Se busca que el grupo quede, en lo posible, siempre en el mismo salón. |
+| 61–62 | Si no, toma la primera aula de la lista que esté libre, ordenada por edificio y nombre. | Es una elección sencilla y repetible. |
 | 63 | Si no hay ninguna libre, devuelve "nada" y esa celda no sirve. | Regla 6 (choque de aula). Las aulas especiales (laboratorios, talleres) no se usan en la generación automática. |
+
+**Con aula fija** la lista de aulas tiene **una sola aula** (la del grupo): el generador ya no "busca" aula, solo comprueba que esa aula esté libre en la celda. Como ningún otro grupo nuevo del periodo puede tener la misma aula, esa comprobación solo falla por clases de grupos anteriores al aula fija (que llevan aula por clase); en ese caso la celda se salta y, si faltan horas, el motivo dice que el aula del grupo no está libre. "Rehacer" borra solo las clases del grupo y su aula no cambia.
 
 ### Procedimiento `PonerClase` (líneas 64 y 65)
 
@@ -272,6 +277,6 @@ Grupo **1°A** (periodo vigente), modo `rehacer`. Tiene 3 materias de 5 horas: C
 - **No busca el mejor horario posible**, solo uno válido. Es un método voraz con reintentos; si existe una solución muy difícil de encontrar, puede dejar horas pendientes aunque otra combinación hubiera cabido.
 - **Reparto de máximo 1 hora por día** (2 si la materia tiene más de 5 horas). Si el docente solo está disponible pocos días, una materia de 5 horas puede quedar incompleta aunque haya horas libres en esos días (se reportará como pendiente).
 - **Un solo docente por materia** en el grupo (regla 10). Si un docente solo cubre parte de las horas, esas se guardan y el resto queda pendiente; al correr `completar` otra vez, solo ese mismo docente puede dar la materia.
-- **Aulas:** solo se usan aulas normales. Las aulas especiales (laboratorios, talleres) se asignan a mano.
+- **Aulas:** los grupos nuevos tienen aula fija (normal) y todas sus clases van en ella. Solo los grupos anteriores al aula fija buscan aula normal libre celda por celda. Las aulas especiales (laboratorios, talleres) no se usan en la generación automática.
 - **Tiempo:** en la prueba más exigente (7 materias, 35 horas), tardó unos 2.5 segundos con 30 intentos.
 - **Los grupos de especialidad (5.º y 6.º)** y cualquier ajuste fino siguen haciéndose a mano en la cuadrícula.

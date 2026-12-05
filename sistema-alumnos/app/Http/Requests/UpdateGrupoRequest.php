@@ -6,7 +6,7 @@ use App\Http\Requests\Concerns\ValidaGrupo;
 use Illuminate\Foundation\Http\FormRequest;
 
 // Revisa los datos del formulario "Modificar grupo". El administrador cambia la letra y, solo si el grupo no tiene alumnos ni clases en su horario,
-// el semestre y la especialidad.
+// el semestre y la especialidad. También cambia el aula fija del grupo (si la tiene); sus clases se mueven con ella.
 // El periodo y la capacidad no se editan aquí (la capacidad es del SuperUsuario).
 class UpdateGrupoRequest extends FormRequest
 {
@@ -36,11 +36,19 @@ class UpdateGrupoRequest extends FormRequest
     {
         $grupo = $this->route('grupo');
 
-        return [
+        $reglas = [
             'semestre' => $this->reglasSemestre(),
             'letra' => $this->reglasLetra($grupo->id_periodo, $grupo->id),
             'id_especialidad' => $this->reglasEspecialidad(),
         ];
+
+        // El aula solo se pide (y se puede cambiar) en los grupos que ya tienen aula fija. Los grupos anteriores a ese cambio
+        // no la tienen: no se les exige ni se les asigna aquí, y lo que llegue de aula se ignora (no entra en los datos validados).
+        if ($grupo->tieneAulaFija()) {
+            $reglas['id_salon'] = $this->reglasAula($grupo->id_periodo, $grupo->id);
+        }
+
+        return $reglas;
     }
 
     // Avisos en español. Se usa el nombre del periodo del grupo para el mensaje de grupo repetido.

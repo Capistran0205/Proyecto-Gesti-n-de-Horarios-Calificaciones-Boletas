@@ -31,6 +31,8 @@
         // Materias que se pueden elegir y aulas disponibles, solo con los datos que usa la pantalla
         'materias' => $materias->map(fn ($m) => ['id' => $m->id, 'clave' => $m->clave, 'nombre' => $m->nombre])->values(),
         'salones' => $salones->map(fn ($s) => ['id' => $s->id, 'texto' => "{$s->edificio} · {$s->descripcion}"])->values(),
+        // Aula fija del grupo (vacía en los grupos anteriores a ese cambio): si existe, el panel no pide aula y todas las clases van en ella
+        'salonFijo' => $grupo->salon ? ['id' => $grupo->salon->id, 'texto' => $grupo->salon->etiqueta] : null,
         'nombresDias' => $dias,
     ];
 @endphp
@@ -103,9 +105,11 @@
                 return lista;
             },
             salones: c.salones,
+            // Aula fija del grupo, si la tiene ({ id, texto }); con ella no se elige aula en el panel
+            salonFijo: c.salonFijo,
             celdaActual() { return this.seleccion ? this.celda(this.seleccion.dia, this.seleccion.bloque) : null; },
-            // El botón Guardar solo se activa cuando ya se eligieron materia, docente y aula
-            puedeGuardar() { return this.form.materia && this.form.docente && this.form.salon && !this.guardando; },
+            // El botón Guardar solo se activa cuando ya se eligieron materia y docente (y aula, si el grupo no tiene aula fija)
+            puedeGuardar() { return this.form.materia && this.form.docente && (this.salonFijo || this.form.salon) && !this.guardando; },
 
             // Borra los mensajes del panel
             limpiarMensajes() { this.errores = []; this.avisos = []; this.exito = ''; this.confirmandoVaciar = false; },
@@ -212,7 +216,9 @@
                 this.guardando = true;
                 this.errores = []; this.avisos = []; this.exito = '';
 
-                const cuerpo = { id_materia: this.form.materia, id_docente: this.form.docente, id_salon: this.form.salon };
+                const cuerpo = { id_materia: this.form.materia, id_docente: this.form.docente };
+                // Con aula fija no se manda aula: el servidor usa la del grupo
+                if (!this.salonFijo) cuerpo.id_salon = this.form.salon;
                 let url = c.urls.clases;
                 let metodo = 'POST';
                 // Una clase que ya existía se actualiza; una clase nueva se crea y lleva también su día y su bloque
@@ -311,7 +317,7 @@
                 <span class="insignia" :class="estadoHorario().clase" x-text="estadoHorario().texto"></span>
             </div>
             <p class="encabezado-subtitulo">
-                Periodo {{ $grupo->periodo->rango_corto }} · Semestre {{ $grupo->semestre }}{{ $grupo->especialidad ? ' · ' . $grupo->especialidad->descripcion : '' }} ·
+                Periodo {{ $grupo->periodo->rango_corto }} · Semestre {{ $grupo->semestre }}{{ $grupo->especialidad ? ' · ' . $grupo->especialidad->descripcion : '' }}{{ $grupo->salon ? ' · Aula ' . $grupo->salon->etiqueta : '' }} ·
                 <span x-text="resumen.clases"></span> de <span x-text="resumen.requeridas"></span> horas asignadas
             </p>
         </div>
@@ -331,7 +337,11 @@
     @if ($generable)
         <section class="hor-tarjeta" style="margin-bottom: 1rem">
             <h2>Generar horario automáticamente</h2>
-            <p class="ayuda" style="margin-top: 0">El sistema acomoda las horas que le faltan a cada materia respetando la disponibilidad de los docentes, los choques de docente y de aula, las horas de cada plaza y un solo docente por materia en el grupo. Lo que no se pueda acomodar se indica aquí y se completa a mano.</p>
+            @if ($grupo->tieneAulaFija())
+                <p class="ayuda" style="margin-top: 0">El sistema acomoda las horas que le faltan a cada materia respetando la disponibilidad de los docentes, los choques de docente, las horas de cada plaza y un solo docente por materia en el grupo. Todas las clases se dan en el aula del grupo ({{ $grupo->salon->etiqueta }}). Lo que no se pueda acomodar se indica aquí y se completa a mano.</p>
+            @else
+                <p class="ayuda" style="margin-top: 0">El sistema acomoda las horas que le faltan a cada materia respetando la disponibilidad de los docentes, los choques de docente y de aula, las horas de cada plaza y un solo docente por materia en el grupo. Lo que no se pueda acomodar se indica aquí y se completa a mano.</p>
+            @endif
 
             <div class="hor-acciones-panel">
                 <button type="button" class="btn btn-primario" :disabled="generando" @click="generar('completar')">Completar lo que falta</button>
@@ -424,7 +434,7 @@
                     <div x-show="modo === 'inactivo'">
                         <h2>Captura de clases</h2>
                         <div class="aviso exito" x-show="exito" x-text="exito" style="margin-top: .8rem"></div>
-                        <p class="ayuda" style="margin-top: .4rem">Elige una celda del horario para asignar o cambiar su clase. Aquí se abrirá un panel con la materia, el docente y el aula. Los descansos no se asignan.</p>
+                        <p class="ayuda" style="margin-top: .4rem">Elige una celda del horario para asignar o cambiar su clase. Aquí se abrirá un panel con la materia y el docente{{ $grupo->tieneAulaFija() ? '' : ' y el aula' }}. Los descansos no se asignan.</p>
                     </div>
 
                     {{-- Formulario de la clase: aparece al elegir una celda --}}
@@ -484,21 +494,30 @@
                             </template>
                         </div>
 
-                        {{-- Aula donde se dará la clase --}}
-                        <div class="campo-grupo">
-                            <label class="etiqueta" for="clase_salon">Aula <span style="color: #b4261b">*</span></label>
-                            <select class="entrada" id="clase_salon" x-model="form.salon">
-                                <option value="">Elige un aula</option>
-                                <template x-for="s in salones" :key="s.id">
-                                    <option :value="String(s.id)" x-text="s.texto" :selected="String(s.id) === form.salon"></option>
-                                </template>
-                            </select>
-                            @if ($salones->isEmpty())
-                                <p class="ayuda">Aún no hay aulas registradas: pide al SuperUsuario que las registre.</p>
-                            @endif
-                        </div>
+                        {{-- Aula donde se dará la clase. Si el grupo tiene aula fija no se elige: se muestra la del grupo (solo lectura) y el servidor la usa siempre.
+                             Los grupos anteriores al aula fija conservan el selector --}}
+                        @if ($grupo->tieneAulaFija())
+                            <div class="campo-grupo">
+                                <label class="etiqueta" for="clase_salon">Aula del grupo</label>
+                                <input class="entrada" type="text" id="clase_salon" value="{{ $grupo->salon->etiqueta }}" disabled>
+                                <p class="ayuda">Todas las clases de este grupo se dan en esta aula.</p>
+                            </div>
+                        @else
+                            <div class="campo-grupo">
+                                <label class="etiqueta" for="clase_salon">Aula <span style="color: #b4261b">*</span></label>
+                                <select class="entrada" id="clase_salon" x-model="form.salon">
+                                    <option value="">Elige un aula</option>
+                                    <template x-for="s in salones" :key="s.id">
+                                        <option :value="String(s.id)" x-text="s.texto" :selected="String(s.id) === form.salon"></option>
+                                    </template>
+                                </select>
+                                @if ($salones->isEmpty())
+                                    <p class="ayuda">Aún no hay aulas registradas: pide al SuperUsuario que las registre.</p>
+                                @endif
+                            </div>
+                        @endif
 
-                        {{-- Botones del panel: guardar (se activa cuando están los tres datos) y, si la celda ya tiene clase, vaciar la celda con una confirmación --}}
+                        {{-- Botones del panel: guardar (se activa cuando están los datos obligatorios) y, si la celda ya tiene clase, vaciar la celda con una confirmación --}}
                         <div class="hor-acciones-panel">
                             <button type="button" class="btn btn-primario" :disabled="!puedeGuardar()" @click="guardar()" x-text="modo === 'modificar' ? 'Guardar cambios' : 'Guardar clase'"></button>
 

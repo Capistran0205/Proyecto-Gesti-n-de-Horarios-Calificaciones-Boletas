@@ -1,7 +1,8 @@
 {{-- Campos del alta y la edición de grupos. Variables: $modo ('crear' | 'editar'), $especialidades, $letras y
      - en el alta: $periodos, $periodoVigente, $idPeriodoSugerido y $capacidad;
-     - al editar: $grupo (con periodo y alumnos_count), $tieneAlumnos y $tieneClases (clases en su horario).
-     El formulario que lo incluye declara el x-data con: semestre, letra, especialidad y requiereEspecialidad(). --}}
+     - al editar: $grupo (con periodo y alumnos_count), $tieneAlumnos, $tieneClases (clases en su horario) y $aulas (aulas libres del periodo más la del grupo).
+     El formulario que lo incluye declara el x-data con: semestre, letra, especialidad y requiereEspecialidad(); en el alta, además,
+     periodo, salon y aulasLibres (el aula fija se elige entre las aulas libres del periodo elegido). --}}
 @php
     // con alumnos inscritos o con clases en su horario, semestre y especialidad no cambian
     $bloqueado = $modo === 'editar' && ($tieneAlumnos || ($tieneClases ?? false));
@@ -10,7 +11,7 @@
 <div class="campo-grupo">
     @if ($modo === 'crear')
         <label class="etiqueta" for="id_periodo">Periodo *</label>
-        <select class="entrada @error('id_periodo') invalido @enderror" id="id_periodo" name="id_periodo">
+        <select class="entrada @error('id_periodo') invalido @enderror" id="id_periodo" name="id_periodo" x-model="periodo">
             <option value="">Selecciona</option>
             @foreach ($periodos as $periodo)
                 <option value="{{ $periodo->id }}" @selected((string) old('id_periodo', $idPeriodoSugerido) === (string) $periodo->id)>{{ $periodo->nombre }}{{ $periodoVigente?->id === $periodo->id ? ' (vigente)' : '' }}</option>
@@ -56,6 +57,41 @@
         @endforeach
     </select>
 </div>
+
+{{-- Aula fija del grupo: todas sus clases se dan en ella durante el periodo. Una aula normal por grupo en cada periodo --}}
+@if ($modo === 'crear')
+    {{-- Alta: las aulas libres dependen del periodo elegido (las filtra Alpine con los datos del formulario) --}}
+    <div class="campo-grupo">
+        <label class="etiqueta" for="id_salon">Aula del grupo *</label>
+        <select class="entrada @error('id_salon') invalido @enderror" id="id_salon" name="id_salon" x-model="salon" :disabled="aulasLibres.length === 0">
+            <option value="" x-text="aulasLibres.length > 0 ? 'Selecciona un aula' : 'No hay aulas libres en este periodo'">Selecciona un aula</option>
+            <template x-for="aula in aulasLibres" :key="aula.id">
+                <option :value="String(aula.id)" x-text="aula.texto" :selected="String(aula.id) === salon"></option>
+            </template>
+        </select>
+        <p class="ayuda" x-show="aulasLibres.length === 0" x-cloak>Todas las aulas normales de ese periodo ya tienen grupo. Pide al SuperUsuario que registre más aulas.</p>
+    </div>
+@elseif ($grupo->tieneAulaFija())
+    {{-- Modificación: se puede cambiar de aula; las clases del grupo pasan a la nueva (si no choca con otro grupo) --}}
+    <div class="campo-grupo">
+        <label class="etiqueta" for="id_salon">Aula del grupo *</label>
+        <select class="entrada @error('id_salon') invalido @enderror" id="id_salon" name="id_salon">
+            @foreach ($aulas as $aula)
+                <option value="{{ $aula->id }}" @selected((string) old('id_salon', $grupo->id_salon) === (string) $aula->id)>{{ $aula->etiqueta }}</option>
+            @endforeach
+        </select>
+        @if ($tieneClases ?? false)
+            <p class="ayuda">Al cambiar el aula, todas las clases del grupo pasan a la nueva. Si esa aula ya está ocupada por otro grupo en alguna de sus horas, no se cambia nada.</p>
+        @endif
+    </div>
+@else
+    {{-- Grupos anteriores al aula fija: no se les asigna; cada clase de su horario lleva su propia aula --}}
+    <div class="campo-grupo">
+        <label class="etiqueta" for="id_salon">Aula del grupo</label>
+        <input class="entrada" type="text" id="id_salon" value="Sin aula fija (grupo anterior)" disabled>
+        <p class="ayuda">Este grupo es anterior al aula fija: el aula se elige en cada clase de su horario.</p>
+    </div>
+@endif
 
 {{-- La capacidad solo se muestra: la fija el sistema (40) y solo el SuperUsuario puede cambiarla --}}
 @if ($modo === 'crear')

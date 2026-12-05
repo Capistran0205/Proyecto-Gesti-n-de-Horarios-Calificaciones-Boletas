@@ -4,6 +4,7 @@ namespace App\Http\Requests\Concerns;
 
 use App\Models\Alumno;
 use App\Models\Grupo;
+use App\Models\Salon;
 use Illuminate\Validation\Rule;
 
 // Reglas de validación que comparten registrar y modificar grupos.
@@ -61,6 +62,23 @@ trait ValidaGrupo
         return $reglas;
     }
 
+    // Aula fija del grupo: obligatoria, debe existir, ser un aula normal (las especiales no pueden ser el aula de un grupo) y no estar
+    // asignada a otro grupo del mismo periodo. $idGrupoActual es el grupo que se está modificando, para que no se compare contra sí mismo.
+    protected function reglasAula(int|string|null $idPeriodo, ?int $idGrupoActual = null): array
+    {
+        $reglas = [
+            'required', 'integer',
+            Rule::exists('salon', 'id')->where('tipo', Salon::TIPO_NORMAL),
+        ];
+
+        // Solo se busca si el aula ya está en uso cuando el periodo es válido; si no, ese campo ya muestra su propio error.
+        if (is_numeric($idPeriodo)) {
+            $reglas[] = Rule::unique('grupo', 'id_salon')->where('id_periodo', (int) $idPeriodo)->ignore($idGrupoActual);
+        }
+
+        return $reglas;
+    }
+
     // Textos que se muestran cuando un dato no cumple una regla. Reciben el nombre del periodo para decir, por ejemplo,
     // "El grupo 3°A ya está registrado en el periodo Enero 2026 - Junio 2026".
     protected function mensajesGrupo(string $nombrePeriodo): array
@@ -80,6 +98,10 @@ trait ValidaGrupo
             'letra.unique' => "El grupo {$nombreGrupo} ya está registrado en el periodo {$nombrePeriodo}.",
             'id_especialidad.required' => 'Selecciona la especialidad: los grupos de 5.º y 6.º semestre la llevan.',
             'id_especialidad.exists' => 'La especialidad seleccionada no existe.',
+            'id_salon.required' => 'Selecciona el aula del grupo.',
+            'id_salon.integer' => 'El aula no es válida.',
+            'id_salon.exists' => 'Elige un aula normal de la lista (las aulas especiales no pueden ser el aula de un grupo).',
+            'id_salon.unique' => "Esa aula ya está asignada a otro grupo del periodo {$nombrePeriodo}. Elige otra.",
         ];
     }
 }

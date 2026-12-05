@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 // o si solo hay que avisar (avisos). También calcula cuántas horas de clase tiene cada grupo y cuántas le faltan.
 /**
  * Reglas del horario (Plan 07). Lo usan la captura y la edición de clases.
- * Las reglas 1 a 7 y la 10 son errores (no se guarda); las 8 y 9 son avisos (se guarda y se avisa).
+ * Las reglas 1 a 7 (con la 6 bis: aula fija del grupo) y la 10 son errores (no se guarda); las 8 y 9 son avisos (se guarda y se avisa).
  * Una clase que se está editando se excluye de los conteos y choques con $idDetalleIgnorar.
  */
 class ValidadorHorario
@@ -76,9 +76,11 @@ class ValidadorHorario
             $errores[] = $materia ? $this->limiteTiempoCompleto($docente, $materia, $grupo, $idDetalleIgnorar) : null;
         }
 
-        // Regla 6: el aula no puede estar ocupada a esa hora por otro grupo.
+        // Reglas 6 bis y 6: el aula debe ser la fija del grupo (si la tiene) y no puede estar ocupada a esa hora por otro grupo.
+        // Si el aula no es la del grupo, se avisa solo eso (no tiene sentido revisar choques en un aula que no se puede usar).
         if ($salon) {
-            $errores[] = $this->choqueDeAula($salon, $grupo, $dia, $bloque, $idDetalleIgnorar);
+            $errores[] = $this->aulaFijaDelGrupo($grupo, $salon)
+                ?? $this->choqueDeAula($salon, $grupo, $dia, $bloque, $idDetalleIgnorar);
         }
 
         // Avisos de horas: no impiden guardar. Sirven para que quien captura sepa si una materia o un docente se pasa de las horas que le corresponden.
@@ -309,6 +311,18 @@ class ValidadorHorario
 
         return "El docente {$docente->usuario->nombre_completo} ya tiene clase el " . $this->textoDiaBloque($dia, $bloque)
             . " en el grupo {$choque->horario->grupo->nombre_grupo}.";
+    }
+
+    // REGLA 6 bis (error): si el grupo tiene aula fija, todas sus clases se dan en ella. Los grupos anteriores a ese cambio (sin aula fija) pueden usar cualquier aula.
+    private function aulaFijaDelGrupo(Grupo $grupo, Salon $salon): ?string
+    {
+        if (! $grupo->tieneAulaFija() || $grupo->id_salon === $salon->id) {
+            return null;
+        }
+
+        $fija = Salon::find($grupo->id_salon);
+
+        return "El grupo {$grupo->nombre_grupo} tiene fija el aula {$fija?->etiqueta}: todas sus clases se dan en ella.";
     }
 
     // REGLA 6 (error): el aula no puede estar ocupada a la misma hora por otro grupo del mismo periodo.

@@ -127,6 +127,7 @@ Reglas de los gates:
 - Controladores por rol: `App\Http\Controllers\Admin\DocenteController`. Nombres de ruta: `admin.docentes.index`.
 - El docente tiene pantalla propia para elegir las materias que imparte ("Mi perfil académico", `docente/perfil-academico`, sin aprobación); el administrador también puede editarlas (`admin/docentes/{docente}/materias`). Quitar una materia es baja lógica (`docente_materia.estado`) y se bloquea si tiene clases en el periodo vigente.
 - Listados con paginación (15) y búsqueda simple por nombre o número de empleado/matrícula.
+- Cada grupo nuevo tiene una **aula fija** todo el periodo (`grupo.id_salon`, aula normal, una por grupo en cada periodo): el panel del horario no pide aula y el generador usa siempre esa aula. Los grupos anteriores a ese cambio tienen `id_salon` vacío y conservan el aula por clase.
 - Si una lógica se reutiliza en más de un controlador (p. ej., validar choques de horario), extráela a **una clase de servicio sencilla** en `app/Services`. Fuera de ese caso, mantenla en el controlador o en el modelo.
 
 ### Vistas

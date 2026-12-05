@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // Clase para representar la materia dentro del sistema y el acceso a datos del docker
 class Materia extends Model
@@ -45,9 +46,10 @@ class Materia extends Model
     const CREATED_AT = 'fecha_registro';
     const UPDATED_AT = 'fecha_modificacion';
     // Campos de la tabla materia
+    // id_opcion: opción de CA/FL a la que pertenece (obligatoria en los tipos 3 y 4, vacía en los demás; Plan 13)
     protected $fillable = [
         'id_especialidad', 'id_area_disciplinar', 'nombre', 'clave',
-        'horas_semana', 'tipo', 'semestre', 'estado',
+        'horas_semana', 'tipo', 'semestre', 'estado', 'id_opcion',
     ];
 
     protected function casts(): array
@@ -60,7 +62,32 @@ class Materia extends Model
             'tipo' => 'integer',
             'semestre' => 'integer',
             'estado' => 'integer',
+            'id_opcion' => 'integer',
         ];
+    }
+
+    // ¿Es materia de una opción de CA/FL? (tipos 3 y 4). Estas no van en el horario del grupo sino en una oferta.
+    public static function esTipoDeOpcion(int $tipo): bool
+    {
+        return in_array($tipo, [self::TIPO_CURRICULUM_AMPLIADO, self::TIPO_FORMACION_LABORAL], true);
+    }
+
+    // Opción de CA/FL a la que pertenece (solo tipos 3 y 4)
+    public function opcion(): BelongsTo
+    {
+        return $this->belongsTo(OpcionCaFl::class, 'id_opcion');
+    }
+
+    // Ofertas de la materia (una por periodo como máximo)
+    public function ofertas(): HasMany
+    {
+        return $this->hasMany(OfertaMateria::class, 'id_materia');
+    }
+
+    // Filtro: materias de opciones de CA/FL (tipos 3 y 4)
+    public function scopeDeOpciones(Builder $consulta): Builder
+    {
+        return $consulta->whereIn('tipo', [self::TIPO_CURRICULUM_AMPLIADO, self::TIPO_FORMACION_LABORAL]);
     }
 
     // La clave siempre se guarda en mayúsculas y sin espacios en los extremos
@@ -106,9 +133,11 @@ class Materia extends Model
     }
 
     // Una materia que ya está en algún horario no se puede modificar: hay que quitarla del horario y volver a asignarla
+    // (cuenta también las clases de las ofertas de CA/FL y las ofertas abiertas aunque aún no tengan clases)
     public function estaEnHorario(): bool
     {
-        return DetalleHorarioGrupo::where('id_materia', $this->id)->exists();
+        return DetalleHorarioGrupo::where('id_materia', $this->id)->exists()
+            || OfertaMateria::where('id_materia', $this->id)->exists();
     }
 
     // Función para consulta de solo las materias que se pueden asignar a docentes y horarios (las de baja quedan fuera)
@@ -124,7 +153,8 @@ class Materia extends Model
     }
 
     // Materias de un grupo: tronco común del semestre + las de la especialidad del grupo (5.º y 6.º).
-    // Los tipos currículum ampliado y formación laboral todavía no se asignan a grupos ni horarios (por ahora solo se clasifican).
+    // Los tipos currículum ampliado y formación laboral nunca van en el horario del grupo: se dan en ofertas (Plan 13, RN-CAFL-08).
+    // Las materias de CA que se imparten por grupo (Activación deportiva, Educación para la salud...) son de tronco común y sí entran.
     // No filtra por estado: combínalo con activas() donde corresponda.
     public function scopeParaGrupo(Builder $consulta, int $semestre, ?int $idEspecialidad): Builder
     {

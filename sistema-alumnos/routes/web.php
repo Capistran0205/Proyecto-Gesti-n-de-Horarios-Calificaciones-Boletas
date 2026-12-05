@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\HorarioDocenteController;
 use App\Http\Controllers\Admin\HorarioGrupoController;
 use App\Http\Controllers\Admin\MateriaController;
 use App\Http\Controllers\Admin\MateriaDocenteController;
+use App\Http\Controllers\Admin\OfertaMateriaController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Alumno\BoletaController;
 use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController;
@@ -163,6 +164,16 @@ Route::middleware('auth')->group(function () {
                     Route::put('{grupo}/clases/{clase}', 'update')->whereNumber(['grupo', 'clase'])->name('clases.update');
                     Route::delete('{grupo}/clases/{clase}', 'destroy')->whereNumber(['grupo', 'clase'])->name('clases.destroy');
                 });
+            });
+
+            // Plan 13: ofertas de Currículum Ampliado y Formación Laboral del periodo (docente, cupo y horario)
+            Route::prefix('ofertas')->name('ofertas.')->controller(OfertaMateriaController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('crear', 'create')->name('create'); // antes de {oferta}
+                Route::post('/', 'store')->name('store');
+                Route::put('{oferta}/docente', 'cambiarDocente')->whereNumber('oferta')->name('docente');
+                Route::get('{oferta}/horario', 'horario')->whereNumber('oferta')->name('horario');
+                Route::put('{oferta}/horario', 'guardarHorario')->whereNumber('oferta')->name('horario.update');
             });
 
             // Módulo 4: docentes (HU-03) y su disponibilidad

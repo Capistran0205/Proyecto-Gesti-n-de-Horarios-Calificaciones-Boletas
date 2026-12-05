@@ -69,6 +69,22 @@
     </select>
 </div>
 
+{{-- La opción de CA/FL solo aplica (y es obligatoria) cuando el tipo es currículum ampliado (3) o formación laboral (4).
+     Cada opción tiene una sola materia por semestre; la CA se cursa en 1.º y 2.º, y la FL de 3.º a 6.º --}}
+<div class="campo-grupo" x-show="['3', '4'].includes(tipo)" x-cloak>
+    <label class="etiqueta" for="id_opcion">Opción de <span x-text="tipo === '3' ? 'currículum ampliado' : 'formación laboral'"></span> *</label>
+    <select class="entrada @error('id_opcion') invalido @enderror" id="id_opcion" name="id_opcion" x-model="opcion"
+        :disabled="!['3', '4'].includes(tipo)">
+        <option value="">Selecciona la opción</option>
+        <template x-for="o in (opciones[tipo] || [])" :key="o.id">
+            <option :value="String(o.id)" x-text="o.nombre" :selected="String(o.id) === opcion"></option>
+        </template>
+    </select>
+    <p class="ayuda"
+        x-text="'Se cursa en ' + ((semestres[tipo] || []).map(s => s + '.º').join(', ')) + ' semestre. Cada opción tiene una sola materia por semestre.'">
+    </p>
+</div>
+
 {{-- min, max y step solo guían al navegador (el formulario tiene novalidate); el servidor valida de 1 a 10 --}}
 <div class="campo-grupo">
     <label class="etiqueta" for="horas_semana">Horas semanales *</label>

@@ -9,7 +9,15 @@
         x-data="{
             tipo: @js((string) old('tipo', '')),
             especialidad: @js((string) old('id_especialidad', '')),
-            init() { this.$watch('tipo', valor => { if (valor !== '{{ \App\Models\Materia::TIPO_ESPECIALIDAD }}') this.especialidad = ''; }); }
+            opcion: @js((string) old('id_opcion', '')),
+            opciones: @js($opcionesPorTipo),
+            semestres: @js($semestresOpcion),
+            init() {
+                this.$watch('tipo', valor => {
+                    if (valor !== '{{ \App\Models\Materia::TIPO_ESPECIALIDAD }}') this.especialidad = '';
+                    this.opcion = '';
+                });
+            }
         }">
         @csrf
         <h1>Nueva materia</h1>

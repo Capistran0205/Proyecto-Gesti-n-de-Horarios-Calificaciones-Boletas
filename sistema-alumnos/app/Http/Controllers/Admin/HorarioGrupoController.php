@@ -114,6 +114,8 @@ class HorarioGrupoController extends Controller
             'generable' => $editable && GeneradorHorario::aplicaA($grupo),
             // Clases que el grupo ya tiene, acomodadas por día y bloque.
             'cuadricula' => $this->cuadriculaDelGrupo($grupo),
+            // Celdas reservadas para las opciones de CA/FL del semestre ("día-bloque"): el horario del grupo no las usa (Plan 13)
+            'celdasReservadas' => array_map(fn ($c) => "{$c[0]}-{$c[1]}", $grupo->celdasReservadas()),
             // Horas asignadas y requeridas de cada materia del grupo.
             'resumen' => $this->validador->resumenHorasGrupoPlano($grupo),
             // Materias que se pueden poner en este grupo: las activas de su semestre (y de su especialidad, en 5.º y 6.º).

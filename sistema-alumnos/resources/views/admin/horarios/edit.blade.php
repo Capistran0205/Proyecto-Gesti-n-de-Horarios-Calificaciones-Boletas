@@ -34,6 +34,8 @@
         // Aula fija del grupo (vacía en los grupos anteriores a ese cambio): si existe, el panel no pide aula y todas las clases van en ella
         'salonFijo' => $grupo->salon ? ['id' => $grupo->salon->id, 'texto' => $grupo->salon->etiqueta] : null,
         'nombresDias' => $dias,
+        // Celdas reservadas para las opciones de CA/FL ("día-bloque"): no se asignan clases del grupo en ellas
+        'reservadas' => $celdasReservadas,
     ];
 @endphp
 
@@ -75,7 +77,10 @@
             resultadoGeneracion: null,  // { ok, mensaje, pendientes: [{ id_materia, clave, nombre, faltan, motivo }] }
 
             // FUNCIONES DE APOYO: buscar la clase de una celda, darle color según la materia, saber si la celda está seleccionada y armar los textos del panel
+            reservadas: c.reservadas,
             celda(dia, bloque) { return (this.cuadricula[dia] || {})[bloque] || null; },
+            // ¿La celda está reservada para CA/FL? Sus clases de grupo (si quedó alguna de antes) se pueden mover o vaciar, pero no se asignan nuevas
+            esReservada(dia, bloque) { return this.reservadas.includes(dia + '-' + bloque); },
             color(celda) { return 'color-' + (celda.id_materia % 6); },
             esSeleccion(dia, bloque) { return !!this.seleccion && this.seleccion.dia === dia && this.seleccion.bloque === bloque; },
             filaDelBloque(bloque) { return this.filas.find(f => f.tipo === 'bloque' && f.numero === bloque); },
@@ -380,6 +385,7 @@
     {{-- Distribución de la pantalla: a la izquierda la cuadrícula; a la derecha el panel de captura y el resumen de horas --}}
     <div class="hor-layout">
         {{-- Cuadrícula semanal: 5 días × 7 bloques, con los descansos como filas fijas --}}
+        <div>
         <div class="hor-contenedor">
             <table class="hor-tabla">
                 <thead>
@@ -403,8 +409,9 @@
                             <template x-for="dia in (fila.tipo === 'bloque' ? dias : [])" :key="dia">
                                 <td>
                                     <button type="button" class="hor-celda"
-                                            :class="[celda(dia, fila.numero) ? color(celda(dia, fila.numero)) : 'vacia', esSeleccion(dia, fila.numero) ? 'seleccionada' : '', editable ? '' : 'solo-lectura']"
-                                            :disabled="(!editable && !celda(dia, fila.numero)) || generando"
+                                            :class="[celda(dia, fila.numero) ? color(celda(dia, fila.numero)) : (esReservada(dia, fila.numero) ? 'reservada' : 'vacia'), esReservada(dia, fila.numero) && celda(dia, fila.numero) ? 'reservada-con-clase' : '', esSeleccion(dia, fila.numero) ? 'seleccionada' : '', editable ? '' : 'solo-lectura']"
+                                            :disabled="(!editable && !celda(dia, fila.numero)) || generando || (esReservada(dia, fila.numero) && !celda(dia, fila.numero))"
+                                            :title="esReservada(dia, fila.numero) ? (celda(dia, fila.numero) ? 'Clase dentro del bloque reservado para CA/FL: conviene moverla' : 'Reservada para currículum ampliado y formación laboral') : ''"
                                             :aria-label="nombresDias[dia] + ', bloque ' + fila.numero"
                                             @click="seleccionar(dia, fila.numero)">
                                         <template x-if="celda(dia, fila.numero)">
@@ -415,7 +422,7 @@
                                             </span>
                                         </template>
                                         <template x-if="!celda(dia, fila.numero)">
-                                            <span x-text="editable ? '+ Asignar' : '—'"></span>
+                                            <span x-text="esReservada(dia, fila.numero) ? 'CA/FL' : (editable ? '+ Asignar' : '—')"></span>
                                         </template>
                                     </button>
                                 </td>
@@ -424,6 +431,13 @@
                     </template>
                 </tbody>
             </table>
+        </div>
+        {{-- Solo los semestres con bloque reservado (1.º, 3.º y 5.º) --}}
+        @if (count($celdasReservadas) > 0)
+            <div class="hor-leyenda">
+                <span><i class="reservada"></i> Celdas reservadas para currículum ampliado y formación laboral: aquí no se asignan clases del grupo.</span>
+            </div>
+        @endif
         </div>
 
         <div class="hor-lateral">

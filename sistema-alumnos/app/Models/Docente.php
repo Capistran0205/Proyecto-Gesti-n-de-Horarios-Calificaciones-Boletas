@@ -92,7 +92,7 @@ class Docente extends Model
             return [];
         }
 
-        return $this->clasesDelPeriodo($idPeriodo)
+        $bloqueadas = $this->clasesDelPeriodo($idPeriodo)
             ->groupBy('id_materia')
             ->map(fn ($filas) => [
                 'clave' => $filas->first()->materia_clave,
@@ -100,6 +100,31 @@ class Docente extends Model
                 'grupos' => $filas->pluck('grupo_nombre')->unique()->sort()->values()->all(),
             ])
             ->all();
+
+        // Una oferta de CA/FL abierta con este docente también bloquea su materia, aunque todavía no tenga clases (RN-CAFL-13)
+        foreach ($this->ofertas()->delPeriodo($idPeriodo)->with('materia.opcion')->get() as $oferta) {
+            $bloqueadas[$oferta->id_materia] ??= [
+                'clave' => $oferta->materia->clave,
+                'nombre' => $oferta->materia->nombre,
+                'grupos' => [self::nombreDeOferta($oferta)],
+            ];
+        }
+
+        return $bloqueadas;
+    }
+
+    // Ofertas de CA/FL que imparte (una por materia y periodo)
+    public function ofertas(): HasMany
+    {
+        return $this->hasMany(OfertaMateria::class, 'id_docente', 'id_docente');
+    }
+
+    // Cómo se nombra una oferta donde iría el nombre del grupo: "CA Música"
+    private static function nombreDeOferta(OfertaMateria $oferta): string
+    {
+        $opcion = $oferta->materia?->opcion;
+
+        return $opcion ? "{$opcion->siglas} {$opcion->nombre}" : ($oferta->materia?->nombre ?? 'CA/FL');
     }
 
     /**
@@ -146,15 +171,31 @@ class Docente extends Model
         return $this->hasMany(DetalleHorarioGrupo::class, 'id_docente', 'id_docente');
     }
 
-    // Clases del docente en un periodo, leídas de la vista vw_horario_docente (con materia, grupo y aula), por día y bloque
+    // Clases del docente en un periodo, leídas de la vista vw_horario_docente (con materia, grupo y aula), por día y bloque.
+    // Incluye las clases de sus ofertas de CA/FL: en ellas id_grupo queda vacío y grupo_nombre dice la opción ("CA Música").
     public function clasesDelPeriodo(int $idPeriodo): Collection
     {
-        return DB::table('vw_horario_docente')
+        $clases = DB::table('vw_horario_docente')
             ->where('id_docente', $this->id_docente)
             ->where('id_periodo', $idPeriodo)
             ->orderBy('dia_semana')
             ->orderBy('bloque')
             ->get();
+
+        // Nombre de cada oferta en una sola consulta (solo si tiene clases de oferta)
+        $idsOferta = $clases->pluck('id_oferta')->filter()->unique()->all();
+        if ($idsOferta !== []) {
+            $nombres = OfertaMateria::with('materia.opcion')->whereKey($idsOferta)->get()
+                ->mapWithKeys(fn (OfertaMateria $oferta) => [$oferta->id => self::nombreDeOferta($oferta)]);
+
+            $clases->each(function ($clase) use ($nombres) {
+                if ($clase->id_oferta !== null) {
+                    $clase->grupo_nombre = $nombres[$clase->id_oferta] ?? 'CA/FL';
+                }
+            });
+        }
+
+        return $clases;
     }
 
     /**
@@ -182,7 +223,8 @@ class Docente extends Model
      */
     public function gruposDelPeriodo(int $idPeriodo): array
     {
-        $clases = $this->clasesDelPeriodo($idPeriodo);
+        // Solo clases de grupo: los alumnos de una oferta de CA/FL se consultan aparte (Plan 13, etapa D)
+        $clases = $this->clasesDelPeriodo($idPeriodo)->whereNotNull('id_grupo');
 
         if ($clases->isEmpty()) {
             return [];
@@ -349,18 +391,19 @@ class Docente extends Model
         return implode(', ', array_map(fn ($dia) => $cortos[$dia], $dias));
     }
 
-    // Función para obtener las clases en el horario de ese periodo (consulta directa: el modelo de clases llega con los horarios)
+    // ¿Tiene clases en el horario de ese periodo? Cuentan las de grupo y las de sus ofertas de CA/FL.
     public function tieneClasesEnPeriodo(?int $idPeriodo): bool
     {
         if ($idPeriodo === null) {
             return false;
         }
 
-        return DB::table('detalle_horario_grupo as d')
-            ->join('horario_grupo as h', 'h.id', '=', 'd.id_horario_grupo')
-            ->join('grupo as g', 'g.id', '=', 'h.id_grupo')
-            ->where('d.id_docente', $this->id_docente)
-            ->where('g.id_periodo', $idPeriodo)
-            ->exists();
+        return DetalleHorarioGrupo::delPeriodo($idPeriodo)->where('id_docente', $this->id_docente)->exists();
+    }
+
+    // ¿Tiene alguna oferta de CA/FL abierta en ese periodo (aunque todavía no tenga clases)? (aviso de baja, RN-CAFL-13)
+    public function tieneOfertasEnPeriodo(?int $idPeriodo): bool
+    {
+        return $idPeriodo !== null && $this->ofertas()->delPeriodo($idPeriodo)->exists();
     }
 }

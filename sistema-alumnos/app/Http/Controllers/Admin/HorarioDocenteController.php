@@ -111,7 +111,7 @@ class HorarioDocenteController extends Controller
         $ocupados = DetalleHorarioGrupo::delPeriodo($datos['periodo'])
             ->enDiaBloque($datos['dia'], $datos['bloque'])
             ->when($datos['ignorar'] ?? null, fn ($consulta, $id) => $consulta->where('id', '!=', $id))
-            ->with('horario.grupo')
+            ->with(DetalleHorarioGrupo::CON_UBICACION)
             ->get()
             ->keyBy('id_docente');
 
@@ -157,7 +157,8 @@ class HorarioDocenteController extends Controller
                         'nombre' => $docente->usuario->nombre_completo,
                         // Estado: ocupado si ya tiene clase a esa hora; si no, disponible o no disponible según su disponibilidad semanal.
                         'estado' => $choque ? 'ocupado' : ($docente->estaDisponible($datos['dia'], $datos['bloque']) ? 'disponible' : 'no_disponible'),
-                        'grupo_ocupado' => $choque?->horario->grupo->nombre_grupo,
+                        // Grupo ("1°A") u oferta de CA/FL ("CA Música") donde ya tiene clase
+                        'grupo_ocupado' => $choque?->lugar_corto,
                         'horas_asignadas' => (int) ($horas[$docente->id_docente] ?? 0),
                         'horas_plaza' => $docente->horas_plaza,
                     ];

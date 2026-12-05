@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateMateriaRequest;
 use App\Models\AreaDisciplinar;
 use App\Models\Especialidad;
 use App\Models\Materia;
+use App\Models\OpcionCaFl;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,8 +67,9 @@ class MateriaController extends Controller
     {
         // El Form Request ya validó; validated() devuelve solo los campos permitidos
         $datos = $request->validated();
-        // Solo la materia de especialidad trae especialidad; en los demás tipos se asigna null
+        // Solo la materia de especialidad trae especialidad, y solo las de CA/FL traen opción; en los demás tipos se asigna null
         $datos['id_especialidad'] = $datos['id_especialidad'] ?? null;
+        $datos['id_opcion'] = $datos['id_opcion'] ?? null;
         // Toma materia nueva se registra activa en la base de datos; el estado no viene del formulario
         $datos['estado'] = Materia::ESTADO_ACTIVA;
 
@@ -85,7 +87,7 @@ class MateriaController extends Controller
     // Función para consultar las materias registradas
     public function show(Materia $materia)
     {
-        return view('admin.materias.show', ['materia' => $materia->load(['areaDisciplinar', 'especialidad'])]); // Se contemplan las relaciones con las tablas AreaDisciplinar y Especialidad
+        return view('admin.materias.show', ['materia' => $materia->load(['areaDisciplinar', 'especialidad', 'opcion'])]); // Se contemplan las relaciones con las tablas AreaDisciplinar, Especialidad y la opción de CA/FL
     }
     // Función para consultar y mostrar los datos actuales de la materia a modificar
     public function edit(Materia $materia)
@@ -110,6 +112,7 @@ class MateriaController extends Controller
 
         $datos = $request->validated();
         $datos['id_especialidad'] = $datos['id_especialidad'] ?? null;
+        $datos['id_opcion'] = $datos['id_opcion'] ?? null;
 
         try {
             $materia->update($datos);
@@ -156,6 +159,13 @@ class MateriaController extends Controller
             'areas' => AreaDisciplinar::orderBy('descripcion')->get(),
             'especialidades' => Especialidad::orderBy('descripcion')->get(),
             'tipos' => Materia::TIPOS,
+            // Opciones de CA/FL por tipo, para el selector que aparece con los tipos 3 y 4: [tipo => [{id, nombre}]]
+            'opcionesPorTipo' => OpcionCaFl::orderBy('nombre')->get(['id', 'tipo', 'nombre'])
+                ->groupBy('tipo')
+                ->map(fn ($opciones) => $opciones->map(fn ($o) => ['id' => $o->id, 'nombre' => $o->nombre])->values())
+                ->all(),
+            // Semestres en que existe cada tipo de opción (CA 1.º-2.º, FL 3.º-6.º)
+            'semestresOpcion' => OpcionCaFl::SEMESTRES,
         ];
     }
 

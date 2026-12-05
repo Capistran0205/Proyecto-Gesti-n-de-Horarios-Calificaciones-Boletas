@@ -9,7 +9,7 @@
 ## Reglas de negocio
 - Campos: nombre, clave (única, no es PK), horas semanales (un solo campo, 1–10), tipo, semestre (1–6), área disciplinar (obligatoria), especialidad.
 - Tipo: **1 = "Tronco común"**, **2 = "Especialidad"**, **3 = "Currículum ampliado"**, **4 = "Formación laboral"**. Solo la especialidad lleva `id_especialidad` y solo existe en 5.º y 6.º; los demás tipos existen en cualquier semestre y no llevan especialidad.
-- Los tipos 3 y 4 **por ahora solo se clasifican**: se registran, se editan y se ven en el listado, pero todavía no entran a grupos ni horarios (`paraGrupo` y la regla 2 del validador de horarios no cambian).
+- Los tipos 3 y 4 **no entran a los horarios de grupo**; se programan como **ofertas** (Plan 13). Desde el Plan 13 (etapa A) llevan `id_opcion` obligatorio (opción del catálogo `opcion_ca_fl` de su mismo tipo): el formulario muestra el selector "Opción de currículum ampliado/formación laboral" y el detalle la muestra. Cada opción tiene una sola materia por semestre; CA se registra en 1.º–2.º y FL en 3.º–6.º.
 - **Colores en el listado** (etiqueta de la columna Tipo): Tronco común naranja, Especialidad verde, Currículum ampliado rojo, Formación laboral gris (`.insignia.tipo-*` en `portal.css`, accessor `tipo_clase`).
 - **Cambio de esquema** (aprobado): `materia_tipo_check` pasa a `tipo IN (1,2,3,4)` y `ck_materia_especialidad_semestre` a `tipo <> 2 OR semestre >= 5`; ver `esquema_preparatoria.sql`.
   - Tipo 2 ⇒ especialidad obligatoria y semestre 5 o 6.

@@ -20,14 +20,16 @@ class DetalleHorarioGrupo extends Model
     // Esta tabla no guarda fecha de registro ni de modificación
     public $timestamps = false;
 
-    // Datos de una clase: el horario al que pertenece, el docente, la materia, el aula, el día (1 lunes a 5 viernes) y el bloque (1 a 7)
-    protected $fillable = ['id_horario_grupo', 'id_docente', 'id_materia', 'id_salon', 'dia_semana', 'bloque'];
+    // Datos de una clase: el horario al que pertenece, el docente, la materia, el aula, el día (1 lunes a 5 viernes) y el bloque (1 a 7).
+    // Una clase es de un grupo (id_horario_grupo) o de una oferta de CA/FL (id_oferta), nunca de los dos (Plan 13).
+    protected $fillable = ['id_horario_grupo', 'id_oferta', 'id_docente', 'id_materia', 'id_salon', 'dia_semana', 'bloque'];
 
     // Al leer estos datos de la base, se convierten a números enteros
     protected function casts(): array
     {
         return [
             'id_horario_grupo' => 'integer',
+            'id_oferta' => 'integer',
             'id_docente' => 'integer',
             'id_materia' => 'integer',
             'id_salon' => 'integer',
@@ -40,6 +42,33 @@ class DetalleHorarioGrupo extends Model
     public function horario(): BelongsTo
     {
         return $this->belongsTo(HorarioGrupo::class, 'id_horario_grupo');
+    }
+
+    // Oferta de CA/FL a la que pertenece la clase (vacía en las clases de grupo)
+    public function oferta(): BelongsTo
+    {
+        return $this->belongsTo(OfertaMateria::class, 'id_oferta');
+    }
+
+    // Relaciones que necesitan lugar_corto y ubicacion; cárgalas con ->with(DetalleHorarioGrupo::CON_UBICACION)
+    public const CON_UBICACION = ['horario.grupo', 'oferta.materia.opcion'];
+
+    // Dónde está la clase, en corto: "1°A" (grupo) o "CA Música" (oferta de CA/FL)
+    public function getLugarCortoAttribute(): string
+    {
+        if ($this->id_oferta !== null) {
+            $opcion = $this->oferta?->materia?->opcion;
+
+            return $opcion ? "{$opcion->siglas} {$opcion->nombre}" : ($this->oferta?->materia?->nombre ?? 'CA/FL');
+        }
+
+        return $this->horario?->grupo?->nombre_grupo ?? '';
+    }
+
+    // Dónde está la clase, para los mensajes de choque: "el grupo 1°A" o "la oferta de CA Música"
+    public function getUbicacionAttribute(): string
+    {
+        return ($this->id_oferta !== null ? 'la oferta de ' : 'el grupo ') . $this->lugar_corto;
     }
 
     // Docente que da la clase
@@ -118,15 +147,35 @@ class DetalleHorarioGrupo extends Model
         ];
     }
 
-    // Filtro: clases de todos los grupos de un periodo escolar (se busca desde la clase hasta su horario, su grupo y el periodo del grupo).
-    // Sirve para detectar choques de docente o de aula entre grupos del mismo periodo.
+    // Filtro: clases de todos los grupos de un periodo escolar (se busca desde la clase hasta su horario, su grupo y el periodo del grupo)
+    // y de todas las ofertas de CA/FL del periodo (Plan 13).
+    // Sirve para detectar choques de docente o de aula y para contar las horas del docente en el periodo.
     public function scopeDelPeriodo(Builder $consulta, int $idPeriodo): Builder
     {
-        return $consulta->whereIn('id_horario_grupo', fn ($q) => $q
-            ->select('h.id')
-            ->from('horario_grupo as h')
-            ->join('grupo as g', 'g.id', '=', 'h.id_grupo')
-            ->where('g.id_periodo', $idPeriodo));
+        // Entre paréntesis, para que el "o" no se mezcle con los demás filtros de la consulta
+        return $consulta->where(fn (Builder $q) => $q
+            ->whereIn('id_horario_grupo', fn ($s) => $s
+                ->select('h.id')
+                ->from('horario_grupo as h')
+                ->join('grupo as g', 'g.id', '=', 'h.id_grupo')
+                ->where('g.id_periodo', $idPeriodo))
+            ->orWhereIn('id_oferta', fn ($s) => $s
+                ->select('id')
+                ->from('oferta_materia')
+                ->where('id_periodo', $idPeriodo)));
+    }
+
+    // Filtro: clases de una oferta de CA/FL
+    public function scopeDeLaOferta(Builder $consulta, int $idOferta): Builder
+    {
+        return $consulta->where('id_oferta', $idOferta);
+    }
+
+    // Filtro: clases de otros grupos y de ofertas (todo lo que no sea del horario dado). Con "!=" solo, las clases de oferta
+    // (id_horario_grupo vacío) quedarían fuera, porque en SQL NULL != x no es verdadero.
+    public function scopeFueraDelHorario(Builder $consulta, int $idHorario): Builder
+    {
+        return $consulta->where(fn (Builder $q) => $q->whereNull('id_horario_grupo')->orWhere('id_horario_grupo', '!=', $idHorario));
     }
 
     // Filtro: clases de un día y una hora (bloque) concretos

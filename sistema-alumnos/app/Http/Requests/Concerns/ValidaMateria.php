@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Concerns;
 
 use App\Models\Materia;
+use App\Models\OpcionCaFl;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Unique;
 
 // Reglas de validación que comparten registrar y modificar materias.
@@ -28,6 +30,12 @@ trait ValidaMateria
         } elseif ($this->input('id_especialidad') === '') {
             $datos['id_especialidad'] = null;
         }
+        // Lo mismo con la opción de CA/FL (Plan 13): solo la llevan los tipos currículum ampliado y formación laboral
+        if ($this->filled('tipo') && ! Materia::esTipoDeOpcion((int) $this->input('tipo'))) {
+            $datos['id_opcion'] = null;
+        } elseif ($this->input('id_opcion') === '') {
+            $datos['id_opcion'] = null;
+        }
 
         $this->merge($datos);
     }
@@ -50,6 +58,14 @@ trait ValidaMateria
                 'prohibited_unless:tipo,' . Materia::TIPO_ESPECIALIDAD,
                 'integer',
                 'exists:especialidad,id',
+            ],
+            // Opción de CA/FL (Plan 13): obligatoria en los tipos 3 y 4, no permitida en los demás, y del mismo tipo que la materia
+            'id_opcion' => [
+                'nullable',
+                'required_if:tipo,' . Materia::TIPO_CURRICULUM_AMPLIADO . ',' . Materia::TIPO_FORMACION_LABORAL,
+                'prohibited_unless:tipo,' . Materia::TIPO_CURRICULUM_AMPLIADO . ',' . Materia::TIPO_FORMACION_LABORAL,
+                'integer',
+                Rule::exists('opcion_ca_fl', 'id')->where('tipo', (int) $this->input('tipo')),
             ],
         ];
     }
@@ -83,6 +99,27 @@ trait ValidaMateria
                     $errores->add('nombre', "Ya existe una materia llamada «{$repetida->nombre}» en el semestre {$repetida->semestre}.");
                 }
             }
+
+            // Reglas de CA/FL (Plan 13): la CA solo tiene materias en 1.º y 2.º, la FL de 3.º a 6.º,
+            // y cada opción tiene una sola materia por semestre (la base de datos también lo exige).
+            if (! $errores->hasAny(['tipo', 'semestre', 'id_opcion']) && Materia::esTipoDeOpcion((int) $datos['tipo'])) {
+                $tipo = (int) $datos['tipo'];
+                $semestres = OpcionCaFl::SEMESTRES[$tipo];
+
+                if (! in_array((int) $datos['semestre'], $semestres, true)) {
+                    $errores->add('semestre', 'Las materias de ' . OpcionCaFl::TIPOS[$tipo] . ' solo existen de '
+                        . reset($semestres) . '.º a ' . end($semestres) . '.º semestre.');
+                } else {
+                    $ocupada = Materia::where('id_opcion', (int) $datos['id_opcion'])
+                        ->where('semestre', (int) $datos['semestre'])
+                        ->when($idActual, fn ($consulta) => $consulta->where('id', '!=', $idActual))
+                        ->first();
+
+                    if ($ocupada) {
+                        $errores->add('id_opcion', "Esa opción ya tiene su materia de {$ocupada->semestre}.º semestre: «{$ocupada->nombre}» ({$ocupada->clave}).");
+                    }
+                }
+            }
         });
     }
     // Textos que se muestran cuando un dato no cumple una regla (cada mensaje explica qué hay que corregir).
@@ -110,6 +147,10 @@ trait ValidaMateria
             'id_especialidad.prohibited_unless' => 'Solo las materias de especialidad llevan especialidad.',
             'id_especialidad.integer' => 'La especialidad no es válida.',
             'id_especialidad.exists' => 'La especialidad no es válida.',
+            'id_opcion.required_if' => 'Selecciona la opción: las materias de currículum ampliado y de formación laboral pertenecen a una.',
+            'id_opcion.prohibited_unless' => 'Solo las materias de currículum ampliado y de formación laboral llevan opción.',
+            'id_opcion.integer' => 'La opción no es válida.',
+            'id_opcion.exists' => 'La opción no es válida para el tipo de materia elegido.',
         ];
     }
 }

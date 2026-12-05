@@ -73,20 +73,20 @@ class Grupo extends Model
             $horario = HorarioGrupo::where('id_grupo', $this->id)->lockForUpdate()->firstOrFail();
             Salon::whereKey($idSalon)->lockForUpdate()->first();
 
-            // Horas del grupo y clases de OTROS grupos del periodo en la aula nueva en esas mismas horas
+            // Horas del grupo y clases de OTROS grupos (o de ofertas de CA/FL) del periodo en la aula nueva en esas mismas horas
             $choques = DetalleHorarioGrupo::delPeriodo($this->id_periodo)
                 ->where('id_salon', $idSalon)
-                ->where('id_horario_grupo', '!=', $horario->id)
+                ->fueraDelHorario($horario->id)
                 ->whereExists(fn ($q) => $q->select(DB::raw(1))
                     ->from('detalle_horario_grupo as propia')
                     ->where('propia.id_horario_grupo', $horario->id)
                     ->whereColumn('propia.dia_semana', 'detalle_horario_grupo.dia_semana')
                     ->whereColumn('propia.bloque', 'detalle_horario_grupo.bloque'))
-                ->with('horario.grupo')
+                ->with(DetalleHorarioGrupo::CON_UBICACION)
                 ->orderBy('dia_semana')
                 ->orderBy('bloque')
                 ->get()
-                ->map(fn ($clase) => ['grupo' => $clase->horario->grupo->nombre_grupo, 'dia' => $clase->dia_semana, 'bloque' => $clase->bloque])
+                ->map(fn ($clase) => ['grupo' => $clase->lugar_corto, 'dia' => $clase->dia_semana, 'bloque' => $clase->bloque])
                 ->all();
 
             if ($choques !== []) {
@@ -98,6 +98,13 @@ class Grupo extends Model
 
             return [];
         });
+    }
+
+    // Celdas reservadas para las opciones de CA/FL en el semestre del grupo ([[día, bloque], ...]; vacío si el semestre no tiene).
+    // El horario del grupo no las usa: ni la captura manual ni la generación automática (Plan 13, RN-CAFL-17).
+    public function celdasReservadas(): array
+    {
+        return OfertaMateria::bloqueReservado($this->semestre) ?? [];
     }
 
     // Periodo escolar al que pertenece el grupo

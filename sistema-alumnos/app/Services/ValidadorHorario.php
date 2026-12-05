@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
 // o si solo hay que avisar (avisos). También calcula cuántas horas de clase tiene cada grupo y cuántas le faltan.
 /**
  * Reglas del horario (Plan 07). Lo usan la captura y la edición de clases.
- * Las reglas 1 a 7 (con la 6 bis: aula fija del grupo) y la 10 son errores (no se guarda); las 8 y 9 son avisos (se guarda y se avisa).
+ * Las reglas 1 a 7 (con la 1 bis: celda reservada para CA/FL, y la 6 bis: aula fija del grupo) y la 10 son errores (no se guarda);
+ * las 8 y 9 son avisos (se guarda y se avisa). Los choques y las horas del docente cuentan también las clases de las ofertas de CA/FL (Plan 13).
  * Una clase que se está editando se excluye de los conteos y choques con $idDetalleIgnorar.
  */
 class ValidadorHorario
@@ -58,9 +59,11 @@ class ValidadorHorario
             return ['errores' => ["El periodo {$grupo->periodo->nombre} ya terminó: su horario no se puede modificar."], 'avisos' => []];
         }
 
-        // Reglas que se revisan siempre, en este orden: 1) la celda del grupo está libre, 2) la materia corresponde al grupo,
-        // 3) el docente tiene esa materia y 10) en este grupo la materia no la da otro docente. Después, que el aula exista.
+        // Reglas que se revisan siempre, en este orden: 1) la celda del grupo está libre, 1 bis) no está reservada para CA/FL,
+        // 2) la materia corresponde al grupo, 3) el docente tiene esa materia y 10) en este grupo la materia no la da otro docente.
+        // Después, que el aula exista.
         $errores[] = $this->celdaLibre($grupo, $dia, $bloque, $idDetalleIgnorar);
+        $errores[] = $this->celdaReservada($grupo, $dia, $bloque, $actual);
         $errores[] = $this->materiaValidaParaGrupo($grupo, $materia, $actual);
         $errores[] = $this->docenteConLaMateria($docente, $materia, $actual);
         $errores[] = ($docente && $materia) ? $this->unSoloDocentePorMateria($grupo, $materia, $docente, $idDetalleIgnorar) : null;
@@ -72,15 +75,15 @@ class ValidadorHorario
         // Reglas que dependen del docente: 4) está disponible a esa hora, 5) no tiene clase en otro grupo y 7) límite de materias de tiempo completo.
         if ($docente) {
             $errores[] = $this->docenteDisponible($docente, $dia, $bloque);
-            $errores[] = $this->choqueDeDocente($docente, $grupo, $dia, $bloque, $idDetalleIgnorar);
-            $errores[] = $materia ? $this->limiteTiempoCompleto($docente, $materia, $grupo, $idDetalleIgnorar) : null;
+            $errores[] = $this->choqueDeDocente($docente, $grupo->id_periodo, $dia, $bloque, $idDetalleIgnorar);
+            $errores[] = $materia ? $this->limiteTiempoCompleto($docente, $materia, $grupo->id_periodo, $idDetalleIgnorar) : null;
         }
 
         // Reglas 6 bis y 6: el aula debe ser la fija del grupo (si la tiene) y no puede estar ocupada a esa hora por otro grupo.
         // Si el aula no es la del grupo, se avisa solo eso (no tiene sentido revisar choques en un aula que no se puede usar).
         if ($salon) {
             $errores[] = $this->aulaFijaDelGrupo($grupo, $salon)
-                ?? $this->choqueDeAula($salon, $grupo, $dia, $bloque, $idDetalleIgnorar);
+                ?? $this->choqueDeAula($salon, $grupo->id_periodo, $dia, $bloque, $idDetalleIgnorar);
         }
 
         // Avisos de horas: no impiden guardar. Sirven para que quien captura sepa si una materia o un docente se pasa de las horas que le corresponden.
@@ -89,7 +92,7 @@ class ValidadorHorario
             $avisos[] = $this->avisoHorasMateria($grupo, $materia, $idDetalleIgnorar);
         }
         if ($docente) {
-            $avisos[] = $this->avisoHorasPlaza($docente, $grupo, $idDetalleIgnorar);
+            $avisos[] = $this->avisoHorasPlaza($docente, $grupo->id_periodo, $idDetalleIgnorar);
         }
 
         return [
@@ -237,6 +240,22 @@ class ValidadorHorario
         return $ocupada ? 'Esa celda del grupo ya tiene una clase asignada.' : null;
     }
 
+    // REGLA 1 bis (error): las celdas del bloque común reservado para CA/FL del semestre no se usan en el horario del grupo
+    // (Plan 13, RN-CAFL-17; config horario.bloque_opciones). Una clase que ya estaba ahí antes de la reserva se puede editar sin moverla.
+    private function celdaReservada(Grupo $grupo, int $dia, int $bloque, ?DetalleHorarioGrupo $actual): ?string
+    {
+        if (! in_array([$dia, $bloque], $grupo->celdasReservadas(), true)) {
+            return null;
+        }
+
+        if ($actual && $actual->dia_semana === $dia && $actual->bloque === $bloque) {
+            return null;
+        }
+
+        return 'El ' . $this->textoDiaBloque($dia, $bloque) . " está reservado para las opciones de CA/FL de {$grupo->semestre}.º semestre: "
+            . 'el horario del grupo no lo usa.';
+    }
+
     // REGLA 2 (error): la materia debe corresponder al grupo (tronco común de su semestre o de su especialidad) y estar activa.
     private function materiaValidaParaGrupo(Grupo $grupo, ?Materia $materia, ?DetalleHorarioGrupo $actual): ?string
     {
@@ -285,8 +304,10 @@ class ValidadorHorario
         return null;
     }
 
+    // Las reglas 4, 5, 6, 7 y el aviso 9 son públicas porque también las usa el horario de las ofertas de CA/FL (HorarioOpcionValidator).
+
     // REGLA 4 (error): el docente debe estar disponible ese día y a esa hora, según la disponibilidad que se capturó al registrarlo.
-    private function docenteDisponible(Docente $docente, int $dia, int $bloque): ?string
+    public function docenteDisponible(Docente $docente, int $dia, int $bloque): ?string
     {
         if ($docente->estaDisponible($dia, $bloque)) {
             return null;
@@ -295,14 +316,14 @@ class ValidadorHorario
         return "El docente {$docente->usuario->nombre_completo} no está disponible el " . $this->textoDiaBloque($dia, $bloque) . '.';
     }
 
-    // REGLA 5 (error): el docente no puede tener otra clase a la misma hora en otro grupo del mismo periodo.
-    private function choqueDeDocente(Docente $docente, Grupo $grupo, int $dia, int $bloque, ?int $idIgnorar): ?string
+    // REGLA 5 (error): el docente no puede tener otra clase a la misma hora en otro grupo (o en una oferta de CA/FL) del mismo periodo.
+    public function choqueDeDocente(Docente $docente, int $idPeriodo, int $dia, int $bloque, ?int $idIgnorar): ?string
     {
-        // Busca si el docente ya da clase a esa hora en algún grupo del periodo.
-        $choque = $this->clasesDelPeriodo($grupo->id_periodo, $idIgnorar)
+        // Busca si el docente ya da clase a esa hora en algún grupo u oferta del periodo.
+        $choque = $this->clasesDelPeriodo($idPeriodo, $idIgnorar)
             ->where('id_docente', $docente->id_docente)
             ->enDiaBloque($dia, $bloque)
-            ->with('horario.grupo')
+            ->with(DetalleHorarioGrupo::CON_UBICACION)
             ->first();
 
         if (! $choque) {
@@ -310,7 +331,7 @@ class ValidadorHorario
         }
 
         return "El docente {$docente->usuario->nombre_completo} ya tiene clase el " . $this->textoDiaBloque($dia, $bloque)
-            . " en el grupo {$choque->horario->grupo->nombre_grupo}.";
+            . " en {$choque->ubicacion}.";
     }
 
     // REGLA 6 bis (error): si el grupo tiene aula fija, todas sus clases se dan en ella. Los grupos anteriores a ese cambio (sin aula fija) pueden usar cualquier aula.
@@ -325,14 +346,14 @@ class ValidadorHorario
         return "El grupo {$grupo->nombre_grupo} tiene fija el aula {$fija?->etiqueta}: todas sus clases se dan en ella.";
     }
 
-    // REGLA 6 (error): el aula no puede estar ocupada a la misma hora por otro grupo del mismo periodo.
-    private function choqueDeAula(Salon $salon, Grupo $grupo, int $dia, int $bloque, ?int $idIgnorar): ?string
+    // REGLA 6 (error): el aula no puede estar ocupada a la misma hora por otro grupo (o por una oferta de CA/FL) del mismo periodo.
+    public function choqueDeAula(Salon $salon, int $idPeriodo, int $dia, int $bloque, ?int $idIgnorar): ?string
     {
-        // Busca si el aula ya está en uso a esa hora en algún grupo del periodo.
-        $choque = $this->clasesDelPeriodo($grupo->id_periodo, $idIgnorar)
+        // Busca si el aula ya está en uso a esa hora en algún grupo u oferta del periodo.
+        $choque = $this->clasesDelPeriodo($idPeriodo, $idIgnorar)
             ->where('id_salon', $salon->id)
             ->enDiaBloque($dia, $bloque)
-            ->with('horario.grupo')
+            ->with(DetalleHorarioGrupo::CON_UBICACION)
             ->first();
 
         if (! $choque) {
@@ -340,12 +361,12 @@ class ValidadorHorario
         }
 
         return "El aula {$salon->edificio} · {$salon->descripcion} ya está ocupada el " . $this->textoDiaBloque($dia, $bloque)
-            . " por el grupo {$choque->horario->grupo->nombre_grupo}.";
+            . " por {$choque->ubicacion}.";
     }
 
     // REGLA 7 (error): un docente de tiempo completo (40 horas) puede dar como máximo 3 materias distintas en el periodo.
-    // Si da la misma materia en varios grupos, cuenta como una sola.
-    private function limiteTiempoCompleto(Docente $docente, Materia $materia, Grupo $grupo, ?int $idIgnorar): ?string
+    // Si da la misma materia en varios grupos, cuenta como una sola. Las materias de sus ofertas de CA/FL también cuentan.
+    public function limiteTiempoCompleto(Docente $docente, Materia $materia, int $idPeriodo, ?int $idIgnorar): ?string
     {
         // Solo aplica a docentes de tiempo completo.
         if (! $docente->esTiempoCompleto()) {
@@ -353,7 +374,7 @@ class ValidadorHorario
         }
 
         // Materias distintas que el docente ya imparte en el periodo.
-        $materiasDelDocente = $this->clasesDelPeriodo($grupo->id_periodo, $idIgnorar)
+        $materiasDelDocente = $this->clasesDelPeriodo($idPeriodo, $idIgnorar)
             ->where('id_docente', $docente->id_docente)
             ->distinct()
             ->pluck('id_materia');
@@ -405,10 +426,10 @@ class ValidadorHorario
 
     // AVISO 9: el total de clases del docente en el periodo debe ser igual a las horas de su plaza. Sale este aviso si con esta clase se pasaría.
     // No impide guardar.
-    private function avisoHorasPlaza(Docente $docente, Grupo $grupo, ?int $idIgnorar): ?string
+    public function avisoHorasPlaza(Docente $docente, int $idPeriodo, ?int $idIgnorar): ?string
     {
-        // Cuántas horas tendría el docente en el periodo con la clase que se está agregando.
-        $quedarian = $this->clasesDelPeriodo($grupo->id_periodo, $idIgnorar)
+        // Cuántas horas tendría el docente en el periodo con la clase que se está agregando (grupos y ofertas de CA/FL).
+        $quedarian = $this->clasesDelPeriodo($idPeriodo, $idIgnorar)
             ->where('id_docente', $docente->id_docente)
             ->count() + 1;
 
@@ -427,7 +448,7 @@ class ValidadorHorario
     }
 
     // Escribe el día y la hora en palabras para los mensajes, por ejemplo "lunes de 15:00 a 15:50".
-    private function textoDiaBloque(int $dia, int $bloque): string
+    public function textoDiaBloque(int $dia, int $bloque): string
     {
         // Toma los nombres de los días y las horas de cada bloque de la configuración (config/horario.php).
         $bloqueConfig = config("horario.bloques.{$bloque}");

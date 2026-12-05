@@ -220,15 +220,22 @@ class DocenteController extends Controller
         $this->validarDocente($docente);
 
         $periodoVigente = PeriodoEscolar::vigente();
-        // En caso de que el usuario tenga clases, se regresa con una advertencia y no da de baja al usuario
-        if (! $request->boolean('confirmar') && $docente->docente->tieneClasesEnPeriodo($periodoVigente?->id)) {
+        $conClases = $docente->docente->tieneClasesEnPeriodo($periodoVigente?->id);
+        // Una oferta de CA/FL abierta con él también se avisa, aunque todavía no tenga clases (Plan 13, RN-CAFL-13)
+        $conOfertas = $docente->docente->tieneOfertasEnPeriodo($periodoVigente?->id);
+
+        // En caso de que el usuario tenga clases u ofertas, se regresa con una advertencia y no da de baja al usuario
+        if (! $request->boolean('confirmar') && ($conClases || $conOfertas)) {
+            $tiene = $conClases && $conOfertas ? 'clases y ofertas de CA/FL' : ($conClases ? 'clases' : 'ofertas de CA/FL');
+
             return back()->with('advertencia_baja', [
                 'id' => $docente->id,
                 'usuario' => $docente->usuario,
                 'curp' => $docente->docente->curp,
                 'nombre' => $docente->nombre_completo,
-                'mensaje' => "El docente tiene clases en el horario del periodo vigente ({$periodoVigente->nombre}). "
-                    . 'Si lo das de baja, esas clases no cambian, pero ya no podrá asignársele más.',
+                'mensaje' => "El docente tiene {$tiene} en el periodo vigente ({$periodoVigente->nombre}). "
+                    . 'Si lo das de baja, no cambian, pero ya no podrá asignársele más'
+                    . ($conOfertas ? ' y habrá que cambiar el docente de sus ofertas.' : '.'),
             ]);
         }
 

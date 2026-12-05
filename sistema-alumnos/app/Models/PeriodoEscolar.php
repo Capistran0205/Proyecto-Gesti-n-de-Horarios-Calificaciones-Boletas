@@ -143,13 +143,14 @@ class PeriodoEscolar extends Model
 
     // Cuánta información depende de este periodo: sus grupos, las clases de sus horarios y las calificaciones capturadas.
     // Sirve para advertir, antes de modificar el periodo, a cuántas cosas puede afectar el cambio.
-    // Devuelve ['grupos' => n, 'clases' => n, 'calificaciones' => n].
+    // Devuelve ['grupos' => n, 'clases' => n (de grupos y de ofertas), 'calificaciones' => n, 'ofertas' => n (de CA/FL, Plan 13)].
     public function dependencias(): array
     {
         return [
             'grupos' => Grupo::delPeriodo($this->id)->count(),
             'clases' => DetalleHorarioGrupo::delPeriodo($this->id)->count(),
             'calificaciones' => CalificacionAlumno::where('id_periodo', $this->id)->count(),
+            'ofertas' => OfertaMateria::delPeriodo($this->id)->count(),
         ];
     }
 

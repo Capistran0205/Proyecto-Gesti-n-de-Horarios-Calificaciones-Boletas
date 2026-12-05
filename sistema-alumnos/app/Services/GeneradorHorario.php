@@ -169,6 +169,11 @@ class GeneradorHorario
             }
         }
 
+        // El bloque reservado para CA/FL del semestre cuenta como ocupado: el horario del grupo no lo usa (Plan 13, RN-CAFL-17)
+        foreach ($grupo->celdasReservadas() as [$dia, $bloque]) {
+            $estado['grupoOcupado']["{$dia}-{$bloque}"] = true;
+        }
+
         return $estado;
     }
 

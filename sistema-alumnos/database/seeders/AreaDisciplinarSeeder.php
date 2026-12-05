@@ -18,6 +18,7 @@ class AreaDisciplinarSeeder extends Seeder
             'Lengua y Comunicación',
             'Inglés',
             'Formación para el Trabajo',
+            'Currículum ampliado', // Materias de CA (Plan 13); las de FL usan "Formación para el Trabajo"
         ];
 
         foreach ($areas as $descripcion) {

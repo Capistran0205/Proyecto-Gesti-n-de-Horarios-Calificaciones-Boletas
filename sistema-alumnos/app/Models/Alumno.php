@@ -41,7 +41,8 @@ class Alumno extends Model
     // Esta tabla no guarda fecha de registro ni de modificación
     public $timestamps = false;
 
-    // Datos que se pueden llenar al registrar o modificar un alumno
+    // Datos que se pueden llenar al registrar o modificar un alumno.
+    // id_opcion_ca e id_opcion_fl (su CA y su FL, Plan 13) no están aquí: solo las cambian la elección del alumno y la corrección del administrador.
     protected $fillable = ['id_alumno', 'id_especialidad', 'curp', 'nss', 'anio_ingreso', 'semestre'];
 
     // Al leer estos datos de la base, se convierten a números enteros
@@ -51,7 +52,27 @@ class Alumno extends Model
             'id_especialidad' => 'integer',
             'anio_ingreso' => 'integer',
             'semestre' => 'integer',
+            'id_opcion_ca' => 'integer',
+            'id_opcion_fl' => 'integer',
         ];
+    }
+
+    // Opción de Currículum Ampliado elegida (una para toda su estancia; se elige en 1.º)
+    public function opcionCa(): BelongsTo
+    {
+        return $this->belongsTo(OpcionCaFl::class, 'id_opcion_ca');
+    }
+
+    // Opción de Formación Laboral elegida (una para toda su estancia; se elige desde 3.º)
+    public function opcionFl(): BelongsTo
+    {
+        return $this->belongsTo(OpcionCaFl::class, 'id_opcion_fl');
+    }
+
+    // Inscripciones en ofertas de CA/FL, de todos los periodos
+    public function inscripcionesOpcion(): HasMany
+    {
+        return $this->hasMany(AlumnoMateria::class, 'id_alumno', 'id_alumno');
     }
 
     // Todas las calificaciones capturadas del alumno (de cualquier materia, parcial y periodo)

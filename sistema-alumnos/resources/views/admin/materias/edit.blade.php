@@ -9,7 +9,15 @@
         x-data="{
             tipo: @js((string) old('tipo', $materia->tipo)),
             especialidad: @js((string) old('id_especialidad', $materia->id_especialidad)),
-            init() { this.$watch('tipo', valor => { if (valor !== '{{ \App\Models\Materia::TIPO_ESPECIALIDAD }}') this.especialidad = ''; }); }
+            opcion: @js((string) old('id_opcion', $materia->id_opcion)),
+            opciones: @js($opcionesPorTipo),
+            semestres: @js($semestresOpcion),
+            init() {
+                this.$watch('tipo', valor => {
+                    if (valor !== '{{ \App\Models\Materia::TIPO_ESPECIALIDAD }}') this.especialidad = '';
+                    this.opcion = '';
+                });
+            }
         }">
         @csrf
         @method('PUT') {{-- Los formularios HTML solo envían GET o POST: este campo oculto hace que se trate como PUT (método update) --}}

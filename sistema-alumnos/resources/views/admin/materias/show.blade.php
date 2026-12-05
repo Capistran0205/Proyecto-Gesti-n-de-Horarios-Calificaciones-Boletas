@@ -36,6 +36,13 @@
             <dt>Especialidad</dt>
             <dd>{{ $materia->especialidad->descripcion ?? '—' }}</dd>
         </dl>
+        {{-- Solo las materias de currículum ampliado y formación laboral pertenecen a una opción --}}
+        @if ($materia->opcion)
+            <dl class="dato-lectura">
+                <dt>Opción de {{ $materia->opcion->siglas }}</dt>
+                <dd>{{ $materia->opcion->nombre }}</dd>
+            </dl>
+        @endif
         <dl class="dato-lectura">
             <dt>Estado</dt>
             <dd>

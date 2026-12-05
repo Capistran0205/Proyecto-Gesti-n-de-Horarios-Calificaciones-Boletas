@@ -9,6 +9,7 @@ Los cambios se listan en el orden en que se hicieron. Se pueden ejecutar varias 
 | 1 | Materias (tipos nuevos) | `materia` | El tipo admite 3 y 4; la regla de semestre solo aplica a especialidad |
 | 2 | Docente elige materias | `docente_materia` | Columna `estado` (baja lógica) |
 | 3 | Aula fija por grupo | `grupo` | Columna `id_salon` e índice único por periodo |
+| 4 | Elección de CA y FL (Plan 13, etapa A) | `opcion_ca_fl`, `oferta_materia`, `alumno_materia`, `materia`, `alumno`, `detalle_horario_grupo`, `calificacion_alumno` y vistas | Script aparte: [`plan13_ca_fl.sql`](plan13_ca_fl.sql) (no se repite abajo) |
 
 ## Cómo aplicarlos
 
@@ -134,5 +135,9 @@ COMMIT;
 ```
 
 ## Fuera de este archivo
+
+El cambio 4 (CA y FL) tiene su propio script, `plan13_ca_fl.sql`: se aplica después de los cambios 1 a 3 con
+`Get-Content .\PostgreSQL\db\actualizaciones\plan13_ca_fl.sql | docker exec -i portal_pg psql -U portal -d portal_escolar -v ON_ERROR_STOP=1`.
+No es repetible (crea tablas): aplícalo una sola vez.
 
 Las vistas `vw_horario_docente` y `vw_horario_alumno` son de un módulo anterior y tienen su propio script: `PostgreSQL/db/actualizaciones/vistas_horario.sql`.

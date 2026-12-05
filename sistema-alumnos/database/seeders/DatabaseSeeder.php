@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             EspecialidadSeeder::class,
             AreaDisciplinarSeeder::class,
+            CatalogoCaFlSeeder::class, // opciones de CA/FL y sus materias (Plan 13)
         ]);
 
         DB::transaction(function () {

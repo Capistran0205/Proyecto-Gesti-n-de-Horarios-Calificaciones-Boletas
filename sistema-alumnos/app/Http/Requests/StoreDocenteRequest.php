@@ -5,11 +5,13 @@ namespace App\Http\Requests;
 use App\Http\Requests\Concerns\ValidaDisponibilidad;
 use App\Http\Requests\Concerns\ValidaDocente;
 use App\Http\Requests\Concerns\ValidaDuplicadosDocente;
+use App\Models\Materia;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 // Revisa los datos del formulario "Nuevo docente" antes de guardarlos: datos personales, estudios, número de empleado,
-// contraseña temporal y disponibilidad semanal.
+// contraseña temporal, disponibilidad semanal y, si se quiere, las materias que imparte (opcional: el docente puede elegirlas después).
 class StoreDocenteRequest extends FormRequest
 {
     // Los traits traen lo que se comparte con la edición: ValidaDocente (limpieza, reglas y mensajes), ValidaDuplicadosDocente
@@ -23,6 +25,8 @@ class StoreDocenteRequest extends FormRequest
         $this->merge($this->normalizarDocente() + ['usuario' => trim((string) $this->input('usuario'))]);
         // Las horas de disponibilidad se dejan en un formato uniforme (por ejemplo, 15:00:00 pasa a 15:00).
         $this->merge($this->normalizarHorasDisponibilidad());
+        // Materias elegidas en el alta: solo números enteros, sin repetir (lo demás se descarta)
+        $this->merge(['materias' => $this->materiasElegidas()]);
     }
 
     // Reglas: las del docente y las de la disponibilidad, más el número de empleado y la contraseña temporal, que solo se piden al registrar.
@@ -32,6 +36,9 @@ class StoreDocenteRequest extends FormRequest
         return $this->reglasDocente() + $this->reglasDisponibilidad() + [
             'usuario' => ['required', 'digits_between:4,30'], // Obligatorio y solo números, de 4 a 30 dígitos (es con lo que entra al sistema)
             'contrasena' => ['required', 'string', 'min:8'], // Contraseña temporal: obligatoria y de mínimo 8 caracteres
+            // Materias que imparte: opcionales; si se eligen, deben existir y estar activas (no tienen tope)
+            'materias' => ['array'],
+            'materias.*' => ['integer', Rule::exists('materia', 'id')->where('estado', Materia::ESTADO_ACTIVA)],
         ];
     }
 
@@ -51,6 +58,20 @@ class StoreDocenteRequest extends FormRequest
             'usuario.digits_between' => 'El número de empleado solo puede contener números (de 4 a 30 dígitos).',
             'contrasena.required' => 'La contraseña temporal es obligatoria.',
             'contrasena.min' => 'La contraseña temporal debe tener al menos 8 caracteres.',
+            'materias.array' => 'Las materias elegidas no son válidas.',
+            'materias.*.exists' => 'Una de las materias elegidas no existe o está dada de baja.',
         ];
+    }
+
+    // Ids de las materias elegidas en el formulario, como enteros positivos y sin repetir
+    private function materiasElegidas(): array
+    {
+        $elegidas = $this->input('materias');
+
+        if (! is_array($elegidas)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_map('intval', array_filter($elegidas, fn ($id) => is_scalar($id) && ctype_digit((string) $id) && (int) $id > 0))));
     }
 }

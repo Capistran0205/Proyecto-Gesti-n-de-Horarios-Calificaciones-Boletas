@@ -12,7 +12,7 @@ use Illuminate\Validation\Rules\Unique;
 trait ValidaMateria
 {
     // Limpia los datos antes de revisarlos: quita espacios de más del nombre, pone la clave en mayúsculas
-    // y deja la especialidad vacía si la materia es de tronco común.
+    // y deja la especialidad vacía si la materia no es de especialidad (tronco común, currículum ampliado o formación laboral).
     protected function normalizarMateria(): void
     {
         $datos = [
@@ -21,9 +21,9 @@ trait ValidaMateria
             // La clave se pasa a mayúsculas antes de revisar si está repetida: así se compara igual que como se guarda
             'clave' => mb_strtoupper(trim((string) $this->input('clave'))),
         ];
-        // Una materia de tronco común nunca lleva especialidad (la base de datos también lo exige): si llega una, se descarta.
+        // Solo las materias de especialidad llevan especialidad (la base de datos también lo exige): en los demás tipos, si llega una, se descarta.
         // Si la especialidad llega vacía, se deja en blanco (null).
-        if ((string) $this->input('tipo') === (string) Materia::TIPO_TRONCO_COMUN) {
+        if ($this->filled('tipo') && (string) $this->input('tipo') !== (string) Materia::TIPO_ESPECIALIDAD) {
             $datos['id_especialidad'] = null;
         } elseif ($this->input('id_especialidad') === '') {
             $datos['id_especialidad'] = null;
@@ -40,14 +40,14 @@ trait ValidaMateria
             'nombre' => ['required', 'string', 'max:120'], // Obligatorio, máximo 120 caracteres
             'clave' => ['required', 'string', 'max:20', $claveUnica], // Obligatoria, máximo 20 caracteres y que no esté repetida
             'horas_semana' => ['required', 'integer', 'between:1,10'], // Obligatorias: un número entero entre 1 y 10
-            'tipo' => ['required', 'integer', 'in:' . Materia::TIPO_TRONCO_COMUN . ',' . Materia::TIPO_ESPECIALIDAD], // Obligatorio: tronco común o especialidad
+            'tipo' => ['required', 'integer', 'in:' . implode(',', array_keys(Materia::TIPOS))], // Obligatorio: uno de los tipos de materia (tronco común, especialidad, currículum ampliado o formación laboral)
             'semestre' => ['required', 'integer', 'between:1,6'], // Obligatorio: del 1 al 6
             'id_area_disciplinar' => ['required', 'integer', 'exists:area_disciplinar,id'], // Obligatoria y debe existir en el catálogo
-            // Especialidad: obligatoria si la materia es de especialidad, no permitida si es de tronco común, y debe existir en el catálogo.
+            // Especialidad: obligatoria si la materia es de especialidad, no permitida en los demás tipos, y debe existir en el catálogo.
             'id_especialidad' => [
                 'nullable',
                 'required_if:tipo,' . Materia::TIPO_ESPECIALIDAD,
-                'prohibited_if:tipo,' . Materia::TIPO_TRONCO_COMUN,
+                'prohibited_unless:tipo,' . Materia::TIPO_ESPECIALIDAD,
                 'integer',
                 'exists:especialidad,id',
             ],
@@ -64,7 +64,7 @@ trait ValidaMateria
             $datos = $validador->getData();
 
             // Cada comprobación se omite si alguno de los campos que usa ya tiene un error de formato (primero se corrige ese).
-            // Regla: las materias de especialidad solo existen en 5.º y 6.º semestre (la base de datos también lo exige).
+            // Regla: las materias de especialidad solo existen en 5.º y 6.º semestre (la base de datos también lo exige). Los demás tipos existen en cualquier semestre.
             if (! $errores->hasAny(['tipo', 'semestre'])
                 && (int) $datos['tipo'] === Materia::TIPO_ESPECIALIDAD && (int) $datos['semestre'] < 5) {
                 $errores->add('semestre', 'Las materias de especialidad solo existen en 5.º y 6.º semestre.');
@@ -107,7 +107,7 @@ trait ValidaMateria
             'id_area_disciplinar.integer' => 'El área disciplinar no es válida.',
             'id_area_disciplinar.exists' => 'El área disciplinar no es válida.',
             'id_especialidad.required_if' => 'Selecciona la especialidad: las materias de especialidad la requieren.',
-            'id_especialidad.prohibited_if' => 'Las materias de tronco común no llevan especialidad.',
+            'id_especialidad.prohibited_unless' => 'Solo las materias de especialidad llevan especialidad.',
             'id_especialidad.integer' => 'La especialidad no es válida.',
             'id_especialidad.exists' => 'La especialidad no es válida.',
         ];

@@ -33,7 +33,21 @@
         </div>
     </div>
 
-    {{-- Buscador: por número de empleado o nombre, y filtros por área y por estado (activo o de baja) --}}
+    {{-- Aviso: docentes activos que todavía no han elegido materias (sin materias no aparecen al asignar clases). Se oculta si ya se está viendo solo a esos docentes --}}
+    @if ($sinMaterias > 0 && $materias !== 'sin')
+        <div class="aviso advertencia aviso-docentes">
+            <div class="aviso-texto">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <div>
+                    <strong>{{ $sinMaterias }} {{ $sinMaterias === 1 ? 'docente activo aún no ha elegido materias' : 'docentes activos aún no han elegido materias' }}</strong>
+                    Mientras no elijan materias, no aparecen al asignar clases en los horarios. Pídeles que las elijan en su perfil o elígelas tú.
+                </div>
+            </div>
+            <a href="{{ route('admin.docentes.index', ['materias' => 'sin']) }}" class="btn btn-borde">Ver solo estos docentes</a>
+        </div>
+    @endif
+
+    {{-- Buscador: por número de empleado o nombre, y filtros por área, por estado (activo o de baja) y por si ya eligieron materias --}}
     <form method="GET" action="{{ route('admin.docentes.index') }}" class="filtros">
         <div class="grupo crece">
             <label class="etiqueta" for="buscar">Buscar</label>
@@ -56,18 +70,27 @@
                 <option value="0" @selected($estado === '0')>De baja</option>
             </select>
         </div>
+        <div class="grupo fijo">
+            <label class="etiqueta" for="materias">Materias</label>
+            <select class="entrada" id="materias" name="materias">
+                <option value="todas" @selected($materias !== 'sin')>Todos</option>
+                <option value="sin" @selected($materias === 'sin')>Sin materias elegidas</option>
+            </select>
+        </div>
         <button type="submit" class="btn btn-primario">Buscar</button>
         <a href="{{ route('admin.docentes.index') }}" class="btn btn-borde">Limpiar</a>
     </form>
 
     {{-- Lista de docentes: una fila por cada docente --}}
     <div class="tabla-contenedor">
-        <table class="tabla">
+        <table class="tabla tabla-ancha">
             <thead>
                 <tr>
                     <th>Número de empleado</th>
                     <th>Nombre completo</th>
                     <th>CURP</th>
+                    <th>Horas de plaza</th>
+                    <th>Materias elegidas</th>
                     <th>Estado</th>
                     <th>Acciones</th>
                 </tr>
@@ -79,7 +102,16 @@
                         <td>{{ $usuario->usuario }}</td>
                         <td>{{ $usuario->nombre_completo }}</td>
                         <td>{{ $usuario->docente->curp }}</td>
-                        <td>
+                        <td class="sin-salto">{{ $usuario->docente->horas_plaza }} h</td>
+                        <td class="sin-salto">
+                            {{-- Cuántas materias activas tiene elegidas; en ámbar si todavía no eligió ninguna --}}
+                            @if ((int) $usuario->materias_count === 0)
+                                <span class="insignia sin-materias">Sin materias</span>
+                            @else
+                                <span class="insignia neutra">{{ $usuario->materias_count }} {{ (int) $usuario->materias_count === 1 ? 'materia' : 'materias' }}</span>
+                            @endif
+                        </td>
+                        <td class="sin-salto">
                             {{-- Etiqueta verde si está activo y roja si está de baja --}}
                             @if ($usuario->estado === \App\Models\User::ESTADO_ACTIVO)
                                 <span class="insignia activo">Activo</span>
@@ -92,6 +124,7 @@
                                 {{-- Docente activo: se puede editar o dar de baja. Docente de baja: solo se puede reactivar --}}
                                 @if ($usuario->estado === \App\Models\User::ESTADO_ACTIVO)
                                     <a href="{{ route('admin.docentes.edit', $usuario) }}" class="btn btn-mini editar">Editar</a>
+                                    <a href="{{ route('admin.docentes.materias.edit', $usuario) }}" class="btn btn-mini editar">Materias</a>
                                     <button type="button" class="btn btn-mini baja"
                                             @click="modal = 'baja'; aviso = ''; confirmar = false; nombre = @js($usuario->nombre_completo); numero = @js($usuario->usuario); curp = @js($usuario->docente->curp); accion = @js(route('admin.docentes.baja', $usuario))">Dar de baja</button>
                                 @else
@@ -103,7 +136,7 @@
                     </tr>
                 {{-- Mensaje que sale cuando la búsqueda no encuentra a nadie --}}
                 @empty
-                    <tr><td colspan="5" class="vacio">No se encontraron docentes.</td></tr>
+                    <tr><td colspan="7" class="vacio">No se encontraron docentes.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -96,11 +96,12 @@ class GeneradorHorario
     }
 
     // Docentes que pueden dar cada materia en este grupo: si la materia ya tiene docente en el grupo, solo ese (regla 10);
-    // si no, todos los docentes activos que la tienen registrada. Devuelve [id_materia => [id_docente, ...]].
+    // si no, todos los docentes activos que la tienen elegida y vigente (docente_materia.estado = 1). Devuelve [id_materia => [id_docente, ...]].
     private function candidatosPorMateria(Grupo $grupo, Collection $materias): array
     {
         $registrados = DB::table('docente_materia as dm')
             ->join('usuario as u', 'u.id', '=', 'dm.id_docente')
+            ->where('dm.estado', 1)
             ->whereIn('dm.id_materia', $materias->keys()->all())
             ->where('u.estado', User::ESTADO_ACTIVO)
             ->orderBy('dm.id_docente')

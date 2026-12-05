@@ -34,7 +34,7 @@
         <label class="etiqueta" for="tipo">Tipo *</label>
         {{-- x-model enlaza el select con la variable 'tipo' del formulario; su valor inicial lo pone Alpine, no el servidor --}}
         <select class="entrada @error('tipo') invalido @enderror" id="tipo" name="tipo" x-model="tipo">
-            <option value="">Tronco común o especialidad</option>
+            <option value="">Selecciona el tipo</option>
             @foreach ($tipos as $valor => $texto)
                 <option value="{{ $valor }}">{{ $texto }}</option>
             @endforeach

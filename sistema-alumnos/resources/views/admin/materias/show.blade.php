@@ -26,13 +26,13 @@
                 <dd>{{ $materia->horas_semana }}</dd>
             </dl>
         </div>
-        {{-- tipo_texto es el accessor del modelo Materia (Tronco común o Especialidad) --}}
+        {{-- tipo_texto es el accessor del modelo Materia (Tronco común, Especialidad, Currículum ampliado o Formación laboral) --}}
         <dl class="dato-lectura">
             <dt>Área disciplinar</dt>
             <dd>{{ $materia->areaDisciplinar->descripcion }}</dd>
         </dl>
         <dl class="dato-lectura">
-            {{-- Las materias de tronco común no tienen especialidad: se muestra un guion --}}
+            {{-- Solo las materias de especialidad tienen especialidad: en las demás se muestra un guion --}}
             <dt>Especialidad</dt>
             <dd>{{ $materia->especialidad->descripcion ?? '—' }}</dd>
         </dl>

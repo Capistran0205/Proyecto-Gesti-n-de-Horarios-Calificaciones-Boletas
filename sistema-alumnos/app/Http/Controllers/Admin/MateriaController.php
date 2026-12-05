@@ -30,7 +30,7 @@ class MateriaController extends Controller
     {
         $buscar = trim((string) $request->query('buscar'));
         $semestre = (string) $request->query('semestre', 'todos'); // '1'..'6' o 'todos'
-        $tipo = (string) $request->query('tipo', 'todos');         // '1', '2' o 'todos'
+        $tipo = (string) $request->query('tipo', 'todos');         // '1' a '4' (ver Materia::TIPOS) o 'todos'
         $estado = (string) $request->query('estado', 'todos');     // '1' activas, '0' bajas o 'todos'
 
         $materias = Materia::query()
@@ -39,7 +39,7 @@ class MateriaController extends Controller
                 ->where('nombre', 'ilike', "%{$buscar}%")
                 ->orWhere('clave', 'ilike', "%{$buscar}%")))
             ->when(in_array($semestre, ['1', '2', '3', '4', '5', '6'], true), fn ($consulta) => $consulta->where('semestre', (int) $semestre))
-            ->when(in_array($tipo, ['1', '2'], true), fn ($consulta) => $consulta->where('tipo', (int) $tipo))
+            ->when(array_key_exists($tipo, Materia::TIPOS), fn ($consulta) => $consulta->where('tipo', (int) $tipo))
             ->when(in_array($estado, ['0', '1'], true), fn ($consulta) => $consulta->where('estado', (int) $estado))
             ->orderBy('semestre')
             ->orderBy('nombre') // Ordena por semestre y nombre
@@ -66,7 +66,7 @@ class MateriaController extends Controller
     {
         // El Form Request ya validó; validated() devuelve solo los campos permitidos
         $datos = $request->validated();
-        // Tronco común no trae especialidad por lo tanto se asigna null
+        // Solo la materia de especialidad trae especialidad; en los demás tipos se asigna null
         $datos['id_especialidad'] = $datos['id_especialidad'] ?? null;
         // Toma materia nueva se registra activa en la base de datos; el estado no viene del formulario
         $datos['estado'] = Materia::ESTADO_ACTIVA;

@@ -8,6 +8,7 @@ use App\Http\Requests\UpdateDocenteRequest;
 use App\Models\AreaDisciplinar;
 use App\Models\Docente;
 use App\Models\DocenteEstudio;
+use App\Models\Materia;
 use App\Models\PeriodoEscolar;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -20,8 +21,9 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Gestión de docentes (HU-03). Solo el Administrador (rol 1).
- * Las materias que puede impartir cada docente (docente_materia) se cargan directamente en la base:
- * este controlador nunca las modifica. La disponibilidad se captura en DisponibilidadDocenteController.
+ * Las materias que puede impartir cada docente (docente_materia) son opcionales en el alta (se guardan junto con el docente) y
+ * después las elige el propio docente o el administrador en MateriaDocenteController; update() no las toca.
+ * La disponibilidad se captura en DisponibilidadDocenteController.
  *
  * Mensajes para la ventana emergente genérica de la vista:
  *   session('exito') y session('error'); los errores de validación llegan en $errors.
@@ -39,8 +41,20 @@ class DocenteController extends Controller
         $buscar = trim((string) $request->query('buscar'));
         $area = (string) $request->query('area', 'todos');     // id del área disciplinar o 'todos'
         $estado = (string) $request->query('estado', 'todos'); // '1' activos, '0' bajas o 'todos'
+        $materias = (string) $request->query('materias', 'todas'); // 'sin' = solo docentes sin materias elegidas, o 'todas'
         // Parte de usuario (rol 2) y precarga docente + área en una sola consulta extra
         $docentes = User::docentes()
+            ->select('usuario.*')
+            // Materias activas que tiene elegidas cada docente, para la columna "Materias elegidas"
+            ->selectSub(
+                DB::table('docente_materia as dm')
+                    ->join('materia as m', 'm.id', '=', 'dm.id_materia')
+                    ->selectRaw('count(*)')
+                    ->whereColumn('dm.id_docente', 'usuario.id')
+                    ->where('dm.estado', 1)
+                    ->where('m.estado', Materia::ESTADO_ACTIVA),
+                'materias_count'
+            )
             ->with('docente.areaDisciplinar')
             ->when($buscar !== '', function ($consulta) use ($buscar) {
                 // Busca por número de empleado o por el nombre completo ("Ana López" también funciona)
@@ -50,6 +64,7 @@ class DocenteController extends Controller
             })            
             ->when(ctype_digit($area), fn ($consulta) => $consulta->whereHas('docente', fn ($q) => $q->where('id_area_disciplinar', (int) $area)))
             ->when(in_array($estado, ['0', '1'], true), fn ($consulta) => $consulta->where('estado', (int) $estado))
+            ->when($materias === 'sin', fn ($consulta) => $consulta->whereHas('docente', fn ($q) => $q->sinMaterias()))
             ->orderBy('apellido_pat')
             ->orderBy('nombre') // Se ordenan los valores por apellido paterno y nombre, igual que los administradores.
             ->paginate(15) // Paginación
@@ -60,6 +75,9 @@ class DocenteController extends Controller
             'buscar' => $buscar,
             'area' => $area,
             'estado' => $estado,
+            'materias' => $materias,
+            // Docentes ACTIVOS que todavía no han elegido materias: para el aviso del listado (no se pueden armar horarios con ellos)
+            'sinMaterias' => User::docentes()->activos()->whereHas('docente', fn ($q) => $q->sinMaterias())->count(),
             'areas' => AreaDisciplinar::orderBy('descripcion')->get(),
             'contrasenaEntregada' => $this->leerContrasenaEntregada(),
         ]);
@@ -110,6 +128,8 @@ class DocenteController extends Controller
                 ]);
                 // Registro de los niveles de estudios, una fila por cada elemento del arreglo
                 $docente->estudios()->createMany($datos['estudios']);
+                // Materias que imparte: opcionales (si no elige ninguna, las elegirá el docente al iniciar sesión)
+                $docente->guardarMaterias($datos['materias'] ?? [], [], null);
 
                 return $usuario;
             });

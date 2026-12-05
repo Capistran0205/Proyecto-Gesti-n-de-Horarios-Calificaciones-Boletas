@@ -42,10 +42,10 @@
     </dl>
     {{-- Días y horas en que puede dar clase, en forma de resumen --}}
     <dl class="dato-lectura"><dt>Disponibilidad semanal</dt><dd>{{ $docente->docente->resumenDisponibilidad() }}</dd></dl>
-    {{-- Materias que puede dar. No se editan aquí: se cargan directamente en la base de datos --}}
+    {{-- Materias que puede dar (solo las vigentes). No se editan aquí: el docente las elige en su perfil o el administrador en "Materias" --}}
     <dl class="dato-lectura">
         <dt>Materias que puede impartir</dt>
-        <dd>{{ $docente->docente->materias->isEmpty() ? 'Sin materias asignadas' : $docente->docente->materias->sortBy('clave')->map(fn ($m) => "{$m->clave} · {$m->nombre}")->implode(', ') }}</dd>
+        <dd>{{ $docente->docente->materias->isEmpty() ? 'Sin materias elegidas' : $docente->docente->materias->sortBy('clave')->map(fn ($m) => "{$m->clave} · {$m->nombre}")->implode(', ') }}</dd>
     </dl>
 
     {{-- Fecha en que se registró y fecha de la última modificación --}}
@@ -58,6 +58,7 @@
     <div class="formulario-acciones">
         <a href="{{ route('admin.docentes.index') }}" class="btn btn-borde">Volver</a>
         @if ($docente->estado === \App\Models\User::ESTADO_ACTIVO)
+            <a href="{{ route('admin.docentes.materias.edit', $docente) }}" class="btn btn-borde">Materias</a>
             <a href="{{ route('admin.docentes.edit', $docente) }}" class="btn btn-primario">Editar</a>
         @endif
     </div>

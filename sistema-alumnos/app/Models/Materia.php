@@ -14,10 +14,22 @@ class Materia extends Model
     // Constantes para representar el tipo de materia
     public const TIPO_TRONCO_COMUN = 1;
     public const TIPO_ESPECIALIDAD = 2;
-    // Asociar descripción del tipo de materia si es de tronco común o específica de especialidad
+    public const TIPO_CURRICULUM_AMPLIADO = 3;
+    public const TIPO_FORMACION_LABORAL = 4;
+    // Asociar descripción de cada tipo de materia
     public const TIPOS = [
         self::TIPO_TRONCO_COMUN => 'Tronco común',
         self::TIPO_ESPECIALIDAD => 'Especialidad',
+        self::TIPO_CURRICULUM_AMPLIADO => 'Currículum ampliado',
+        self::TIPO_FORMACION_LABORAL => 'Formación laboral',
+    ];
+    // Nombre de la clase de estilo (portal.css, ".insignia.tipo-…") con el color de la etiqueta de cada tipo en el listado:
+    // tronco común naranja, especialidad verde, currículum ampliado rojo y formación laboral gris
+    public const TIPOS_CLASE = [
+        self::TIPO_TRONCO_COMUN => 'tronco',
+        self::TIPO_ESPECIALIDAD => 'especialidad',
+        self::TIPO_CURRICULUM_AMPLIADO => 'curriculum',
+        self::TIPO_FORMACION_LABORAL => 'laboral',
     ];
 
     public const ESTADO_BAJA = 0;
@@ -65,6 +77,12 @@ class Materia extends Model
         return self::TIPOS[$this->tipo] ?? 'Sin tipo'; // El tipo de materia si es de tronco común o de especialidad
     }
 
+    // Clase de estilo de la etiqueta del tipo (para el color en el listado): $materia->tipo_clase
+    public function getTipoClaseAttribute(): string
+    {
+        return self::TIPOS_CLASE[$this->tipo] ?? 'laboral';
+    }
+
     public function getEstadoTextoAttribute(): string
     {
         return self::ESTADOS[$this->estado] ?? 'Sin estado'; // En caso de tener un estado nulo o diferente a los actuales (activo = 1 y inactivo = 0), se asigna Sin estado
@@ -80,10 +98,11 @@ class Materia extends Model
         return $this->belongsTo(AreaDisciplinar::class, 'id_area_disciplinar'); // Relación con el área disciplinar de la materia
     }
 
-    // Docentes que pueden impartir la materia (tabla docente_materia, cargada directamente en la base)
+    // Docentes que pueden impartir la materia: los que la tienen elegida y vigente (docente_materia.estado = 1)
     public function docentes(): BelongsToMany
     {
-        return $this->belongsToMany(Docente::class, 'docente_materia', 'id_materia', 'id_docente');
+        return $this->belongsToMany(Docente::class, 'docente_materia', 'id_materia', 'id_docente')
+            ->wherePivot('estado', 1);
     }
 
     // Una materia que ya está en algún horario no se puede modificar: hay que quitarla del horario y volver a asignarla
@@ -105,6 +124,7 @@ class Materia extends Model
     }
 
     // Materias de un grupo: tronco común del semestre + las de la especialidad del grupo (5.º y 6.º).
+    // Los tipos currículum ampliado y formación laboral todavía no se asignan a grupos ni horarios (por ahora solo se clasifican).
     // No filtra por estado: combínalo con activas() donde corresponda.
     public function scopeParaGrupo(Builder $consulta, int $semestre, ?int $idEspecialidad): Builder
     {

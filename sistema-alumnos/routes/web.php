@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\GrupoController;
 use App\Http\Controllers\Admin\HorarioDocenteController;
 use App\Http\Controllers\Admin\HorarioGrupoController;
 use App\Http\Controllers\Admin\MateriaController;
+use App\Http\Controllers\Admin\MateriaDocenteController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Alumno\BoletaController;
 use App\Http\Controllers\Alumno\MiHorarioController as MiHorarioAlumnoController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Alumno\MisCalificacionesController;
 use App\Http\Controllers\CambioContrasenaController;
 use App\Http\Controllers\Docente\CalificacionController;
 use App\Http\Controllers\Docente\MiHorarioController;
+use App\Http\Controllers\Docente\PerfilAcademicoController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\SuperUsuario\AdministradorController;
 use App\Http\Controllers\SuperUsuario\CapacidadGrupoController;
@@ -181,12 +183,22 @@ Route::middleware('auth')->group(function () {
                     Route::get('{docente}/disponibilidad', 'edit')->whereNumber('docente')->name('disponibilidad.edit');
                     Route::put('{docente}/disponibilidad', 'update')->whereNumber('docente')->name('disponibilidad.update');
                 });
+
+                // Materias que imparte el docente, elegidas por el administrador cuando haga falta (baja lógica, sin aprobación del docente)
+                Route::controller(MateriaDocenteController::class)->group(function () {
+                    Route::get('{docente}/materias', 'edit')->whereNumber('docente')->name('materias.edit');
+                    Route::put('{docente}/materias', 'update')->whereNumber('docente')->name('materias.update');
+                });
             });
         });
 
         // Módulo 8: consultas del docente (HU-09), solo lectura. Sus grupos y alumnos (HU-10) se integran con el Plan 09
         Route::middleware('rol:2')->prefix('docente')->name('docente.')->group(function () {
             Route::get('horario', [MiHorarioController::class, 'index'])->name('horario.index');
+
+            // Mi perfil académico: el docente elige las materias que puede impartir (sin aprobación)
+            Route::get('perfil-academico', [PerfilAcademicoController::class, 'index'])->name('perfil.index');
+            Route::put('perfil-academico', [PerfilAcademicoController::class, 'update'])->name('perfil.update');
 
             // Módulo 9: carga y edición de calificaciones por bloque (HU-11)
             Route::prefix('calificaciones')->name('calificaciones.')->controller(CalificacionController::class)->group(function () {

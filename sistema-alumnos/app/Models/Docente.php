@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -53,11 +54,90 @@ class Docente extends Model
         return $this->hasMany(DocenteEstudio::class, 'id_docente', 'id_docente');
     }
 
-    // Materias que el docente puede impartir. Se cargan directamente en la base (docente_materia);
-    // la aplicación solo las lee.
+    // Materias que el docente puede impartir hoy: las que tiene elegidas y vigentes (docente_materia.estado = 1).
+    // Es la relación que usan el validador, el generador y las listas de docentes del horario.
     public function materias(): BelongsToMany
     {
-        return $this->belongsToMany(Materia::class, 'docente_materia', 'id_docente', 'id_materia');
+        return $this->belongsToMany(Materia::class, 'docente_materia', 'id_docente', 'id_materia')
+            ->wherePivot('estado', 1);
+    }
+
+    // Todas las materias que alguna vez eligió, incluidas las dadas de baja; el estado queda en $materia->pivot->estado.
+    // Sirve a la pantalla donde se eligen las materias; para saber qué puede impartir se usa materias().
+    public function materiasConBaja(): BelongsToMany
+    {
+        return $this->belongsToMany(Materia::class, 'docente_materia', 'id_docente', 'id_materia')
+            ->withPivot('estado');
+    }
+
+    // Docentes sin ninguna materia activa elegida (cuenta solo materias que siguen activas). Se usa con whereHas('docente', ...)
+    public function scopeSinMaterias(Builder $consulta): Builder
+    {
+        return $consulta->whereNotExists(fn ($sub) => $sub
+            ->select(DB::raw(1))
+            ->from('docente_materia as dm')
+            ->join('materia as m', 'm.id', '=', 'dm.id_materia')
+            ->whereColumn('dm.id_docente', 'docente.id_docente')
+            ->where('dm.estado', 1)
+            ->where('m.estado', Materia::ESTADO_ACTIVA));
+    }
+
+    /**
+     * Materias que el docente tiene con clases en el horario del periodo dado (el vigente), por no poder quitarse.
+     * Devuelve [id_materia => ['clave' => 'MAT-101', 'nombre' => 'Álgebra', 'grupos' => ['1°A', '1°B']]]; sin periodo, arreglo vacío.
+     */
+    public function materiasBloqueadas(?int $idPeriodo): array
+    {
+        if ($idPeriodo === null) {
+            return [];
+        }
+
+        return $this->clasesDelPeriodo($idPeriodo)
+            ->groupBy('id_materia')
+            ->map(fn ($filas) => [
+                'clave' => $filas->first()->materia_clave,
+                'nombre' => $filas->first()->materia_nombre,
+                'grupos' => $filas->pluck('grupo_nombre')->unique()->sort()->values()->all(),
+            ])
+            ->all();
+    }
+
+    /**
+     * Guarda los cambios de materias del docente (lo usan el propio docente y el administrador, con la misma regla):
+     * $agregar se agregan o reactivan (estado = 1) y $quitar se dan de baja (estado = 0), sin borrar filas.
+     * Si alguna materia por quitar tiene clases en el periodo vigente no se guarda NADA y se devuelve
+     * [id_materia => ['nombre', 'grupos']] con las que lo impiden; si se guardó, devuelve un arreglo vacío.
+     */
+    public function guardarMaterias(array $agregar, array $quitar, ?int $idPeriodo): array
+    {
+        return DB::transaction(function () use ($agregar, $quitar, $idPeriodo) {
+            // Bloquea las filas del docente: asignar una clase hace una revisión de llave sobre su fila de docente_materia,
+            // así que una clase nueva espera a que terminemos (o nosotros esperamos a que se guarde la clase) y el bloqueo es confiable.
+            DB::table('docente_materia')->where('id_docente', $this->id_docente)->lockForUpdate()->get();
+
+            $impiden = array_intersect_key($this->materiasBloqueadas($idPeriodo), array_flip($quitar));
+            if ($impiden) {
+                return $impiden;
+            }
+
+            if ($quitar) {
+                DB::table('docente_materia')
+                    ->where('id_docente', $this->id_docente)
+                    ->whereIn('id_materia', $quitar)
+                    ->update(['estado' => 0]);
+            }
+
+            if ($agregar) {
+                // Elegir de nuevo una materia dada de baja la reactiva: la unicidad (id_docente, id_materia) evita duplicar la fila
+                DB::table('docente_materia')->upsert(
+                    array_map(fn ($idMateria) => ['id_docente' => $this->id_docente, 'id_materia' => $idMateria, 'estado' => 1], $agregar),
+                    ['id_docente', 'id_materia'],
+                    ['estado']
+                );
+            }
+
+            return [];
+        });
     }
 
     // Clases del docente en todos los grupos (usa ->delPeriodo($id) para limitarlas a un periodo)

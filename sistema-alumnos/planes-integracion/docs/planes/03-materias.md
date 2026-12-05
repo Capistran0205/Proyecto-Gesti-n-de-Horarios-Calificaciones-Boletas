@@ -8,7 +8,10 @@
 
 ## Reglas de negocio
 - Campos: nombre, clave (única, no es PK), horas semanales (un solo campo, 1–10), tipo, semestre (1–6), área disciplinar (obligatoria), especialidad.
-- Tipo: **1 = "Tronco común"**, **2 = "Especialidad"**.
+- Tipo: **1 = "Tronco común"**, **2 = "Especialidad"**, **3 = "Currículum ampliado"**, **4 = "Formación laboral"**. Solo la especialidad lleva `id_especialidad` y solo existe en 5.º y 6.º; los demás tipos existen en cualquier semestre y no llevan especialidad.
+- Los tipos 3 y 4 **por ahora solo se clasifican**: se registran, se editan y se ven en el listado, pero todavía no entran a grupos ni horarios (`paraGrupo` y la regla 2 del validador de horarios no cambian).
+- **Colores en el listado** (etiqueta de la columna Tipo): Tronco común naranja, Especialidad verde, Currículum ampliado rojo, Formación laboral gris (`.insignia.tipo-*` en `portal.css`, accessor `tipo_clase`).
+- **Cambio de esquema** (aprobado): `materia_tipo_check` pasa a `tipo IN (1,2,3,4)` y `ck_materia_especialidad_semestre` a `tipo <> 2 OR semestre >= 5`; ver `esquema_preparatoria.sql`.
   - Tipo 2 ⇒ especialidad obligatoria y semestre 5 o 6.
   - Tipo 1 ⇒ especialidad vacía.
   (Son `CHECK` en la BD: valida lo mismo en el Form Request para mostrar un mensaje claro.)
@@ -26,10 +29,10 @@
 ## Capa Controlador
 - `Admin\MateriaController`: `index` (filtros por semestre, tipo, estado y búsqueda por nombre/clave), `create`, `store`, `show`, `edit`, `update`, `baja` (PATCH).
 - `StoreMateriaRequest` / `UpdateMateriaRequest`:
-  - `clave` única (`ignore` en update), `horas_semana` entero 1–10, `semestre` 1–6, `tipo` in:1,2.
-  - `id_especialidad`: `required_if:tipo,2`, `prohibited_if:tipo,1`, `exists:especialidad,id`.
+  - `clave` única (`ignore` en update), `horas_semana` entero 1–10, `semestre` 1–6, `tipo` in:1,2,3,4.
+  - `id_especialidad`: `required_if:tipo,2`, `prohibited_unless:tipo,2`, `exists:especialidad,id`.
   - Si `tipo = 2` y `semestre < 5` → error "Las materias de especialidad solo existen en 5.º y 6.º semestre".
-  - En `prepareForValidation`: si tipo = 1, forzar `id_especialidad = null`.
+  - En `prepareForValidation`: si el tipo no es 2, forzar `id_especialidad = null`.
   - `UpdateMateriaRequest`: si `$materia->estaEnHorario()`, rechazar la modificación con el mensaje "La materia ya está en un horario: quítala del horario antes de modificarla." (la vista ya muestra los campos bloqueados; esto protege el servidor).
 
 ## Capa Vista — solicitar interfaces

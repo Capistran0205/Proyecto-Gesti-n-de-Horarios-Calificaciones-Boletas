@@ -364,3 +364,42 @@ h1 { font-size: 1.9rem; margin: 0 0 1.25rem; }
 .tipo-opcion:has(input:checked) { background: #e8eef9; border-color: #1f3a5f; }
 .tipo-opcion:has(input:focus-visible) { outline: 2px solid #9db8dd; }
 @media (max-width: 560px) { .tipo-opciones { grid-template-columns: 1fr; } }
+
+/* Tipos de materia en el listado de materias (etiqueta de color por tipo) */
+.insignia.tipo-tronco { background: #ffe6cc; color: #9a4a00; }
+.insignia.tipo-especialidad { background: #e1f2e7; color: #17603a; }
+.insignia.tipo-curriculum { background: #fbdcd9; color: #9b1c14; }
+.insignia.tipo-laboral { background: #e8ebf1; color: #736d5b; }
+
+/* ---------- Materias del docente (Mi perfil académico, Materias del docente y alta de docente) ---------- */
+.aviso-docentes { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
+.aviso-docentes .aviso-texto { display: flex; align-items: flex-start; gap: .8rem; flex: 1 1 320px; }
+.aviso-docentes svg { flex: none; width: 1.5rem; height: 1.5rem; margin-top: .1rem; }
+.aviso-docentes strong { display: block; margin-bottom: .15rem; font-size: 1rem; }
+.aviso-ancho { max-width: none; }
+.contador-materias { display: flex; align-items: baseline; gap: .5rem; }
+.contador-materias strong { font-size: 2rem; line-height: 1; color: #1f3a5f; }
+.contador-materias span { font-size: .9rem; color: #5b6573; }
+.filtros-materias-docente { margin-top: 1.4rem; }
+.tabla.tabla-materias-docente { min-width: 900px; }
+.tabla-materias-docente .sin-salto { white-space: nowrap; }
+.tabla-materias-docente tr.fila-elegida td { background: #f5f8fd; }
+.celda-area { display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; }
+.etiqueta-area { display: inline-block; padding: .05rem .55rem; font-size: .72rem; font-weight: 600; color: #1f3a5f; background: #dde8f7; border-radius: 999px; }
+.estado-nota { display: block; margin-top: .35rem; font-size: .78rem; line-height: 1.35; color: #7a4b00; }
+.barra-cambios { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-top: 1.2rem; padding: 1rem 1.3rem; font-weight: 600; background: #fff; border: 1px solid #e1e5ec; border-radius: 10px; }
+.barra-cambios.pendiente { background: #e8eef9; border-color: #c9d6ee; color: #1f3a5f; }
+.barra-cambios .botones { display: flex; gap: .7rem; flex-wrap: wrap; }
+.formulario-oculto { display: none; }
+.resumen-cambio { padding: .8rem 1rem; margin-bottom: .8rem; font-size: .92rem; border: 1px solid; border-radius: 8px; }
+.resumen-cambio strong { display: block; margin-bottom: .3rem; }
+.modal .resumen-cambio p { margin: 0 0 .25rem; }
+.resumen-cambio.quitar { background: #fdecea; border-color: #f4c4c0; color: #4a1511; }
+.resumen-cambio.quitar strong { color: #9b1c14; }
+.resumen-cambio.agregar { background: #e8eef9; border-color: #c9d6ee; color: #1c2430; }
+.resumen-cambio.agregar strong { color: #1f3a5f; }
+.nota-confirmacion { color: #5b6573; font-size: .9rem; }
+.materias-elegidas-lista { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .5rem; }
+.formulario-tarjeta.tarjeta-ancha { max-width: 1180px; }
+@media (max-width: 560px) { .contador-materias { width: 100%; } }
+.insignia.sin-materias { background: #fff2d6; color: #7a4b00; }

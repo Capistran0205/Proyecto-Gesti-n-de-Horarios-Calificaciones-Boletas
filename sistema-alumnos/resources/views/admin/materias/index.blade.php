@@ -74,7 +74,7 @@
                             <td class="sin-salto">{{ $materia->clave }}</td>
                             <td>{{ $materia->nombre }}</td>
                             <td class="sin-salto">{{ $materia->semestre }}</td>
-                            <td class="sin-salto">{{ $materia->tipo_texto }}</td>
+                            <td class="sin-salto"><span class="insignia tipo-{{ $materia->tipo_clase }}">{{ $materia->tipo_texto }}</span></td>
                             <td>{{ $materia->especialidad->descripcion ?? '—' }}</td>
                             <td class="sin-salto">{{ $materia->horas_semana }}</td>
                             <td class="sin-salto">

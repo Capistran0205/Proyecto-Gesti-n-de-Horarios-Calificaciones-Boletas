@@ -18,7 +18,7 @@ Hay **un solo horario**: el del grupo. Cada celda (día × bloque) del grupo se 
 Al guardar una celda se valida, en este orden y con mensaje claro para cada caso:
 1. **Grupo:** la celda (día, bloque) del grupo está libre (`UNIQUE` en la BD).
 2. **Materia:** activa y válida para el grupo: tronco común del mismo semestre, o de especialidad con la misma especialidad del grupo (`Materia::paraGrupo`).
-3. **Docente:** activo y con la materia en `docente_materia` (también lo exige la FK compuesta).
+3. **Docente:** activo y con la materia **activa** en `docente_materia` (`estado = 1`; la FK compuesta no revisa el estado, así que se valida en la aplicación con `Docente::materias()`). Los docentes que aún no han elegido materias no aparecen para asignar clases.
 3 bis. **Un solo docente por materia en el grupo (regla 10 en `ValidadorHorario`):** si el grupo ya tiene esa materia con otro docente, no se puede asignar a alguien más. Otro grupo sí puede tener otro docente para la misma materia. Para cambiar de docente hay que vaciar primero las demás clases de esa materia en el grupo (o quedarse con una sola). Se revisa con el horario del grupo bloqueado, así dos capturas simultáneas no se saltan la regla. No cambia el esquema de la BD. (No confundir con el punto 10 de más abajo, que es el estado "horario completo" y no una validación.)
 4. **Disponibilidad:** el docente está disponible en ese día y bloque (`Docente::estaDisponible`).
 5. **Choque de docente:** no tiene otra clase en el mismo día y bloque en **otro grupo del mismo periodo**.

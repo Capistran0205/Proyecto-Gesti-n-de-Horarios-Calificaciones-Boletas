@@ -9,7 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
 
 // Revisa los datos del formulario "Modificar docente". El número de empleado no se edita (es con lo que el docente inicia sesión).
 // La contraseña, la disponibilidad y las materias que puede impartir tampoco se tocan aquí:
-// la disponibilidad se cambia en su propia pantalla y las materias se cargan directamente en la base de datos.
+// la disponibilidad se cambia en su propia pantalla y las materias las elige el docente (o el administrador) en la suya.
 class UpdateDocenteRequest extends FormRequest
 {
     // ValidaDocente trae la limpieza, las reglas y los mensajes (los mismos del alta, sin lo exclusivo del alta).

@@ -114,6 +114,8 @@
                                 {{-- Alumno activo: se puede editar o dar de baja. Alumno de baja: solo se puede reactivar --}}
                                 @if ($usuario->estado === \App\Models\User::ESTADO_ACTIVO)
                                     <a href="{{ route('admin.alumnos.edit', $usuario) }}" class="btn btn-mini editar">Editar</a>
+                                    {{-- Registrar o corregir su currículum ampliado y su formación laboral (Plan 13) --}}
+                                    <a href="{{ route('admin.alumnos.opcion.edit', $usuario) }}" class="btn btn-mini editar">CA / FL</a>
                                     <button type="button" class="btn btn-mini baja"
                                             @click="modal = 'baja'; nombre = @js($usuario->nombre_completo); matricula = @js($usuario->usuario); grupo = @js($grupoDelAlumno->nombre ?? ''); accion = @js(route('admin.alumnos.baja', $usuario))">Dar de baja</button>
                                 @else

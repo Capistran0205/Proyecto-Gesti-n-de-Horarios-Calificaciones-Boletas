@@ -39,6 +39,12 @@
         <dl class="dato-lectura"><dt>Grupo del periodo vigente</dt><dd>{{ $grupoVigente->nombre ?? 'Sin grupo' }}</dd></dl>
     </div>
 
+    {{-- Currículum ampliado y formación laboral que tiene registrados (la FL se registra desde 3.º semestre) --}}
+    <div class="fila">
+        <dl class="dato-lectura"><dt>Currículum ampliado</dt><dd>{{ $alumno->alumno->opcionCa->nombre ?? 'Sin registrar' }}</dd></dl>
+        <dl class="dato-lectura"><dt>Formación laboral</dt><dd>{{ $alumno->alumno->opcionFl->nombre ?? ($alumno->alumno->puedeTenerOpcion(\App\Models\OpcionCaFl::TIPO_FL) ? 'Sin registrar' : 'No aplica (desde 3.º semestre)') }}</dd></dl>
+    </div>
+
     {{-- Fecha en que se registró y fecha de la última modificación --}}
     <div class="meta">
         Registrado: {{ $alumno->fecha_registro->format('d/m/Y H:i') }}<br>
@@ -49,6 +55,7 @@
     <div class="formulario-acciones">
         <a href="{{ route('admin.alumnos.index') }}" class="btn btn-borde">Volver</a>
         @if ($alumno->estado === \App\Models\User::ESTADO_ACTIVO)
+            <a href="{{ route('admin.alumnos.opcion.edit', $alumno) }}" class="btn btn-borde">Opción CA / FL</a>
             <a href="{{ route('admin.alumnos.edit', $alumno) }}" class="btn btn-primario">Editar</a>
         @endif
     </div>

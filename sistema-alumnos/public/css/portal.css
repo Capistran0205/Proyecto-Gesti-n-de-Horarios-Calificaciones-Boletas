@@ -478,3 +478,10 @@ h1 { font-size: 1.9rem; margin: 0 0 1.25rem; }
 .hor-celda.con-opcion { border-style: dashed; }
 .hor-celda .etiqueta-opcion { display: inline-block; width: auto; margin-bottom: .2rem; padding: 0 .4rem; font-size: .68rem; font-weight: 700; color: #1f3a5f; background: #dde8f7; border-radius: 4px; }
 .hor-fila-materia .etiqueta-opcion { display: inline-block; padding: .05rem .45rem; font-size: .72rem; font-weight: 700; color: #1f3a5f; background: #dde8f7; border-radius: 4px; }
+
+/* Opción de CA y FL de un alumno, vista del administrador (Plan 13, etapa C) */
+.opcion-bloque { margin-bottom: 1rem; padding: 1rem 1.1rem; background: #f8f9fb; border: 1px solid #e1e5ec; border-radius: 8px; }
+.opcion-bloque-encabezado { display: flex; justify-content: space-between; align-items: center; gap: .8rem; margin-bottom: .8rem; }
+.opcion-bloque-encabezado h2 { margin: 0; font-size: 1.1rem; }
+.opcion-bloque .dato-lectura { margin-bottom: .8rem; }
+.opcion-bloque select.entrada:disabled, .opcion-bloque input.entrada:disabled { background: #eef0f4; }

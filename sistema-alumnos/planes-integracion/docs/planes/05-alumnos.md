@@ -26,6 +26,7 @@
 - `store` / `update` en transacción (usuario + alumno).
 - `StoreAlumnoRequest` / `UpdateAlumnoRequest`: CURP con la regex del esquema, `nss` `nullable|digits:11`, `anio_ingreso` 2000–2100, `semestre` 1–6, `id_especialidad` `required_if` semestre 5 o 6 y `prohibited` en 1–4 (en `prepareForValidation`, forzar `null` si semestre < 5).
 - `ReactivarAlumnoRequest`: solo `semestre` (y `id_especialidad` si queda en 5.º o 6.º).
+- Plan 13 (etapa C): `Admin\AlumnoOpcionController` registra o corrige la CA y la FL del alumno mientras no tenga calificaciones en ellas; se entra con el botón "CA / FL" del listado y del detalle. Ver `13-eleccion-ca-fl.md`.
 
 ## Capa Vista — solicitar interfaces
 Pide mockups de: listado, registro, consulta, modificación, baja y reactivación. Con Alpine, el selector de especialidad aparece y se vuelve obligatorio cuando el semestre es 5 o 6.

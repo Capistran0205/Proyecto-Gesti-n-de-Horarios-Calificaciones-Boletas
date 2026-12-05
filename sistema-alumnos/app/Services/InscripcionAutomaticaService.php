@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Alumno;
+use App\Models\AlumnoMateria;
 use App\Models\OfertaMateria;
 use App\Models\OpcionCaFl;
 use App\Models\User;
@@ -30,5 +32,29 @@ class InscripcionAutomaticaService
             ->select('a.id_alumno', DB::raw((int) $oferta->id_periodo), DB::raw((int) $oferta->id_materia));
 
         return DB::table('alumno_materia')->insertOrIgnoreUsing(['id_alumno', 'id_periodo', 'id_materia'], $alumnos);
+    }
+
+    /**
+     * Inscribe a un solo alumno en la oferta de su opción (CA o FL) del periodo, si existe para su semestre.
+     * La usa la corrección del administrador. Devuelve la oferta en la que quedó inscrito, o null si no tiene
+     * opción de ese tipo o su opción no tiene oferta abierta en ese periodo. Se puede repetir sin duplicar.
+     */
+    public function inscribirAlumno(Alumno $alumno, int $tipo, int $idPeriodo): ?OfertaMateria
+    {
+        $idOpcion = $tipo === OpcionCaFl::TIPO_CA ? $alumno->id_opcion_ca : $alumno->id_opcion_fl;
+
+        if ($idOpcion === null) {
+            return null;
+        }
+
+        $oferta = OfertaMateria::delPeriodo($idPeriodo)
+            ->whereHas('materia', fn ($q) => $q->where('id_opcion', $idOpcion)->where('semestre', $alumno->semestre))
+            ->first();
+
+        if ($oferta) {
+            AlumnoMateria::firstOrCreate(['id_alumno' => $alumno->id_alumno, 'id_periodo' => $idPeriodo, 'id_materia' => $oferta->id_materia]);
+        }
+
+        return $oferta;
     }
 }

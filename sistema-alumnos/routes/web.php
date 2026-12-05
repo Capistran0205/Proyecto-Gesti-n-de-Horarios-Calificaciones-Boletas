@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AlumnoController;
+use App\Http\Controllers\Admin\AlumnoOpcionController;
 use App\Http\Controllers\Admin\ClaseHorarioController;
 use App\Http\Controllers\Admin\DisponibilidadDocenteController;
 use App\Http\Controllers\Admin\DocenteController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\Docente\PerfilAcademicoController;
 use App\Http\Controllers\PasswordRecoveryController;
 use App\Http\Controllers\SuperUsuario\AdministradorController;
 use App\Http\Controllers\SuperUsuario\CapacidadGrupoController;
+use App\Http\Controllers\SuperUsuario\OfertaCupoController;
 use App\Http\Controllers\SuperUsuario\PeriodoEscolarController;
 use App\Http\Controllers\SuperUsuario\SalonController;
 use Illuminate\Support\Facades\Route;
@@ -102,6 +104,13 @@ Route::middleware('auth')->group(function () {
                 Route::get('{periodo}/editar', 'edit')->whereNumber('periodo')->name('edit');
                 Route::put('{periodo}', 'update')->whereNumber('periodo')->name('update');
             });
+
+            // Plan 13: cupo de las ofertas de CA y FL (solo el SuperUsuario lo amplía)
+            Route::prefix('ofertas')->name('ofertas.')->controller(OfertaCupoController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::get('{oferta}/cupo', 'edit')->whereNumber('oferta')->name('cupo.edit');
+                Route::put('{oferta}/cupo', 'update')->whereNumber('oferta')->name('cupo.update');
+            });
         });
 
         Route::middleware('rol:1')->prefix('admin')->name('admin.')->group(function () {
@@ -128,6 +137,12 @@ Route::middleware('auth')->group(function () {
                 Route::put('{alumno}', 'update')->whereNumber('alumno')->name('update');
                 Route::patch('{alumno}/baja', 'baja')->whereNumber('alumno')->name('baja');
                 Route::patch('{alumno}/reactivar', 'reactivar')->whereNumber('alumno')->name('reactivar');
+            });
+
+            // Plan 13: el administrador registra o corrige la CA y la FL de un alumno (mientras no tenga calificaciones en ellas)
+            Route::controller(AlumnoOpcionController::class)->group(function () {
+                Route::get('alumnos/{alumno}/opcion', 'edit')->whereNumber('alumno')->name('alumnos.opcion.edit');
+                Route::put('alumnos/{alumno}/opcion', 'update')->whereNumber('alumno')->name('alumnos.opcion.update');
             });
 
             // Módulo 6: grupos (HU-06) y asignación de alumnos

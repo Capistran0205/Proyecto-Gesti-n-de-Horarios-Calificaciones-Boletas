@@ -191,7 +191,11 @@ Decisiones tomadas en la etapa A: bloque común reservado (pregunta 2 → sí); 
 
 Reglas de la etapa B: la CA se elige solo en 1.º y la FL solo en 3.º (en otros semestres sin opción la corrige el administrador, etapa C); la elección es única; solo se muestran las ofertas del periodo vigente, del semestre del alumno y con el horario completo (clases ≥ horas a la semana); el alumno necesita grupo en el periodo vigente; "Últimos lugares" cuando quedan 5 o menos. Si el alumno no ve nada para elegir, casi siempre es porque el administrador no ha abierto ofertas con horario completo (o no se corrió `CatalogoCaFlSeeder`).
 
-Pendiente: **C** (admin corrige la opción del alumno; superusuario amplía el cupo), **D** (calificaciones sin grupo y requisitos de boleta). Aún no existe cerrar/eliminar una oferta.
+**Etapa C (corrección de la opción del alumno y cupo) — terminada (5-dic-2026).** Sin cambios de esquema. Administrador: `Admin\AlumnoOpcionController` (`admin/alumnos/{alumno}/opcion`, rutas `admin.alumnos.opcion.edit` y `.update`), `UpdateAlumnoOpcionRequest` y `CorreccionOpcionAlumnoService`; pantalla "Opción de CA y FL del alumno" con botón "CA / FL" en el listado y el detalle del alumno. SuperUsuario: `SuperUsuario\OfertaCupoController` (`superusuario/ofertas` y `superusuario/ofertas/{oferta}/cupo`), `UpdateOfertaCupoRequest` y `OfertaMateriaService::cambiarCupo()`; listado de cupos, pantalla de cupo y tarjeta "Cupo de ofertas CA/FL" en su panel. También: `Alumno::puedeTenerOpcion()` y `tieneCalificacionesEnOpcion()`, `InscripcionAutomaticaService::inscribirAlumno()`, `OfertaMateria::CAPACIDAD_MAXIMA_BD`. Cubre los criterios 7 y 13.
+
+Reglas de la etapa C: el administrador registra, cambia o quita la CA (desde 1.º) o la FL (desde 3.º) de un alumno activo mientras no tenga calificaciones, de cualquier periodo, en su opción actual; si guarda las dos a la vez, se guardan las dos o ninguna. Al cambiarla se borran sus inscripciones de la opción anterior solo en el periodo vigente (si no ha terminado; el historial no se toca, RN-CAFL-14) y se inscribe en la oferta de la nueva si existe. No se rechaza por cupo ni por choque: el mensaje de éxito trae los avisos (sobrecupo, choque, sin oferta abierta o sin materia en su semestre). Cupo: solo el SuperUsuario lo cambia, entre los inscritos (mínimo 1) y 32767, y no en periodos terminados; el administrador no tiene forma de cambiarlo.
+
+Pendiente: **D** (calificaciones sin grupo y requisitos de boleta). Aún no existe cerrar/eliminar una oferta.
 
 ## 11. Preguntas abiertas
 

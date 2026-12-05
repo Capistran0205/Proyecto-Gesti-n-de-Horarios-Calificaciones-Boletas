@@ -17,6 +17,9 @@ class OfertaMateria extends Model
     // Cupo con el que se abre la oferta; solo el SuperUsuario lo amplía (RN-CAFL-07)
     public const CAPACIDAD_INICIAL = 40;
 
+    // Tope de la columna (SMALLINT), igual que la capacidad de los grupos
+    public const CAPACIDAD_MAXIMA_BD = Grupo::CAPACIDAD_MAXIMA_BD;
+
     protected $table = 'oferta_materia';
 
     const CREATED_AT = 'fecha_registro';

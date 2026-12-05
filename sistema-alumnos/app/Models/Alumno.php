@@ -94,6 +94,27 @@ class Alumno extends Model
         return $tipo === OpcionCaFl::TIPO_CA ? $this->opcionCa : $this->opcionFl;
     }
 
+    // ¿Su semestre permite tener una opción de ese tipo? La CA desde 1.º y la FL desde 3.º (mismo límite que el CHECK ck_alumno_fl_semestre)
+    public function puedeTenerOpcion(int $tipo): bool
+    {
+        return $this->semestre >= OpcionCaFl::SEMESTRES[$tipo][0];
+    }
+
+    // ¿Ya tiene calificaciones en alguna materia de la opción que tiene registrada de ese tipo (de cualquier periodo)?
+    // Si las tiene, el administrador ya no puede cambiarla ni quitarla (RN-CAFL-10). Sin opción registrada, devuelve falso.
+    public function tieneCalificacionesEnOpcion(int $tipo): bool
+    {
+        $idOpcion = $tipo === OpcionCaFl::TIPO_CA ? $this->id_opcion_ca : $this->id_opcion_fl;
+
+        if ($idOpcion === null) {
+            return false;
+        }
+
+        return $this->calificaciones()
+            ->whereIn('id_materia', Materia::where('id_opcion', $idOpcion)->select('id'))
+            ->exists();
+    }
+
     // Todas las clases del alumno en un periodo: las de su grupo y las de sus opciones de CA/FL, ordenadas por día y bloque.
     // Se leen de la vista vw_horario_alumno_completo; las de una opción traen id_oferta, las del grupo traen id_grupo.
     public function clasesDelPeriodo(int $idPeriodo): Collection

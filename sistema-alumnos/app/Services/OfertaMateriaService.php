@@ -117,6 +117,36 @@ class OfertaMateriaService
     }
 
     /**
+     * Cambia el cupo de la oferta (solo lo usa el SuperUsuario, RN-CAFL-07). Con la oferta bloqueada revisa que el periodo no haya
+     * terminado y que el cupo no sea menor a los alumnos ya inscritos (ni a 1) ni pase del tope de la base de datos.
+     * Devuelve ['ok' => bool, 'mensaje' => texto de error o ''] ; si no es ok, no se cambió nada.
+     */
+    public function cambiarCupo(OfertaMateria $oferta, int $cupo): array
+    {
+        return DB::transaction(function () use ($oferta, $cupo) {
+            $oferta = OfertaMateria::with('periodo')->lockForUpdate()->findOrFail($oferta->id);
+
+            if (! $oferta->permiteEditarHorario()) {
+                return ['ok' => false, 'mensaje' => "El periodo {$oferta->periodo->nombre} ya terminó: el cupo de la oferta no se puede modificar."];
+            }
+
+            $inscritos = $oferta->totalInscritos();
+
+            if ($cupo < max(1, $inscritos)) {
+                return ['ok' => false, 'mensaje' => "El cupo no puede ser menor a los alumnos ya inscritos ({$inscritos}) ni a 1."];
+            }
+
+            if ($cupo > OfertaMateria::CAPACIDAD_MAXIMA_BD) {
+                return ['ok' => false, 'mensaje' => 'El cupo no puede pasar de ' . OfertaMateria::CAPACIDAD_MAXIMA_BD . ' alumnos.'];
+            }
+
+            $oferta->update(['capacidad_max' => $cupo]);
+
+            return ['ok' => true, 'mensaje' => ''];
+        });
+    }
+
+    /**
      * Avisos del listado de ofertas del periodo (no bloquean nada). Cada aviso es un texto.
      * - RN-CAFL-05: alumnos con una opción que no tiene oferta abierta en su semestre.
      * - RN-CAFL-06: ofertas con más inscritos que su cupo (por la inscripción automática).

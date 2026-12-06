@@ -68,7 +68,8 @@ class CalificacionController extends Controller
         // Permiso: si el docente no da esa materia en ese grupo, el sistema responde "prohibido" (error 403).
         abort_unless($docente->imparte($grupo->id, $materia->id, $periodo->id), 403, 'No impartes esta materia en este grupo.');
 
-        $alumnos = $grupo->usuariosInscritos()->get()->map(fn ($usuario) => [
+        // Solo alumnos activos: los dados de baja no se califican
+        $alumnos = $grupo->usuariosInscritos()->activos()->get()->map(fn ($usuario) => [
             'id' => $usuario->id,
             'matricula' => $usuario->usuario,
             'nombre' => $usuario->nombre_completo,
@@ -87,7 +88,7 @@ class CalificacionController extends Controller
     {
         $docente = $this->docente();
         $periodo = $this->periodoVigente();
-        $idsAlumnos = $grupo->usuariosInscritos()->pluck('id')->all();
+        $idsAlumnos = $grupo->usuariosInscritos()->activos()->pluck('id')->all();
 
         return $this->guardar(
             $docente, $materia, $periodo, $bloque, $grupo->id, $idsAlumnos, (array) $request->validated('puntos'),

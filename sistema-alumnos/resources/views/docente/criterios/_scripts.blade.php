@@ -10,6 +10,7 @@
 
         return {
             SUMA: 10,
+            MAXIMO: {{ \App\Services\CriteriosEvaluacionService::MAXIMO_CRITERIOS }}, // máximo de criterios por bloque
             filas: conLlave(filas),
             errores: errores,
             guardados: guardados,
@@ -45,10 +46,10 @@
                 return this.filas.some((f, i) => this.errorNombre(f, i) !== '' || this.errorPuntaje(f, i) !== '');
             },
             // Solo se puede guardar con al menos un criterio, sin errores y con el total en 10.
-            get puedeGuardar() { return this.filas.length > 0 && !this.hayErrores && this.total === this.SUMA && !this.enviando; },
+            get puedeGuardar() { return this.filas.length > 0 && this.filas.length <= this.MAXIMO && !this.hayErrores && this.total === this.SUMA && !this.enviando; },
             get hayCambios() { return clave(this.filas) !== clave(this.guardados); },
 
-            agregar() { this.filas.push({ k: ++contador, nombre: '', puntaje: '1' }); },
+            agregar() { if (this.filas.length >= this.MAXIMO) return; this.filas.push({ k: ++contador, nombre: '', puntaje: '1' }); },
             quitar(i) { this.filas.splice(i, 1); this.errores = {}; },
             // Botones − y +: solo actúan si el puntaje es un entero.
             cambiar(fila, delta) {

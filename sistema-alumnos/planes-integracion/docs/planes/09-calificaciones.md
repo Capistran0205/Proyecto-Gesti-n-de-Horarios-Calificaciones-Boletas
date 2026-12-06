@@ -11,7 +11,7 @@ Tablas nuevas (cambio 5 del esquema, [`plan09_criterios.sql`](../../../../Postgr
 
 ## Reglas de negocio
 - Tres bloques (parciales) por semestre: `bloque` 1, 2 o 3 (no confundir con el bloque horario 1–7).
-- **Criterios por bloque:** el docente define, por **docente + materia + periodo + bloque**, sus criterios (nombre de máximo 60, puntaje entero de 1 a 10). La suma de cada bloque debe ser **exactamente 10**; si no, no se guarda. Un solo conjunto por bloque, compartido por todos sus grupos de esa materia y por su oferta de CA/FL. Se edita todo el conjunto en un formulario con total en vivo "X / 10".
+- **Criterios por bloque:** el docente define, por **docente + materia + periodo + bloque**, sus criterios (de 1 a **5**, cada uno con nombre de máximo 60 y puntaje entero de 1 a 10). La suma de cada bloque debe ser **exactamente 10**; si no, no se guarda. Un solo conjunto por bloque, compartido por todos sus grupos de esa materia y por su oferta de CA/FL. Se edita todo el conjunto en un formulario con total en vivo "X / 10".
 - **Requisito para calificar (decisión del PO):** solo se captura si los **tres bloques** de la materia tienen criterios con suma 10. Si falta alguno, no se habilita la captura de ningún bloque y se indica cuáles faltan. Un bloque completo no puede volver a quedar incompleto. Se valida al abrir la captura y al guardar.
 - **Captura por criterio:** puntos de cada alumno en cada criterio, de 0 al puntaje del criterio, con **un solo decimal**. Campo vacío = sin capturar; 0 es válido. La fila de un alumno se captura completa.
 - **Calificación del bloque = suma de puntos**, con decimal, mínimo **5** (si la suma es menor a 5 se guarda 5) y máximo 10. Ejemplo: criterios 5 + 4 + 1; 4.5, 3.8 y 1 dan 9.3; 1.2, 0.8 y 0 suman 2.0 y se guarda 5.
@@ -64,6 +64,7 @@ Mockups: `Criterios_Evaluacion_Interfaces.zip` y `Captura_de_Calificaciones_Inte
 - Un solo decimal (por ejemplo, 8.1) y solo números.
 - El esquema de `calificacion_alumno` no cambia; NP, "A" y "N/A" quedan fuera por ahora.
 - El 70/30 se descarta: criterios por bloque con suma 10 y captura por criterio (PO, 4-dic-2026).
+- Máximo 5 criterios por bloque (equipo). Los alumnos dados de baja no aparecen en la captura de grupo ni de oferta.
 - Los nombres de criterio repetidos se detectan en la aplicación sin importar mayúsculas (no cambia el `UNIQUE` del esquema).
 - Final = suma de los tres bloques entre 3, calculada al mostrarla.
 - No se importa desde el Excel del docente.

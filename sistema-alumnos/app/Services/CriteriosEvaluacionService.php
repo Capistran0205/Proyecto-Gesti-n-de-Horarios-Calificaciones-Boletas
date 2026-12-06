@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Criterios de evaluación por bloque (Plan 09, HU-11). Reglas del PO:
  * - Un conjunto de criterios por docente + materia + periodo + bloque (1 a 3), compartido por todos sus grupos y por CA/FL.
- * - Cada criterio tiene nombre (máximo 60) y puntaje entero de 1 a 10; la suma del bloque debe ser exactamente 10.
+ * - Cada bloque tiene de 1 a 5 criterios, cada uno con nombre (máximo 60) y puntaje entero de 1 a 10; la suma del bloque debe ser exactamente 10.
  * - Se guarda el conjunto completo del bloque: no existe una forma de vaciarlo, así un bloque completo nunca queda incompleto.
  * - Solo se califica si los tres bloques de la materia tienen suma 10 (capturaHabilitada).
  * - Con una calificación capturada en el bloque (en cualquiera de los grupos del docente), el bloque queda bloqueado.
@@ -23,6 +23,8 @@ use Illuminate\Validation\ValidationException;
 class CriteriosEvaluacionService
 {
     public const SUMA_BLOQUE = 10;
+    // Máximo de criterios por bloque (decisión del equipo)
+    public const MAXIMO_CRITERIOS = 5;
     public const MAXIMO_NOMBRE = 60;
     public const PUNTAJE_MINIMO = 1;
     public const PUNTAJE_MAXIMO = 10;
@@ -228,7 +230,7 @@ class CriteriosEvaluacionService
 
     /**
      * Revisa los criterios que llegan del formulario y los devuelve limpios ([['nombre' => 'Examen', 'puntaje' => 5], ...]).
-     * Reglas: al menos un criterio; nombre sin espacios sobrantes, no vacío, de máximo 60 letras y sin repetirse
+     * Reglas: de 1 a 5 criterios; nombre sin espacios sobrantes, no vacío, de máximo 60 letras y sin repetirse
      * (sin importar mayúsculas: "Examen" y "examen" son el mismo);
      * puntaje entero de 1 a 10 (sin decimales); y suma exactamente 10.
      */
@@ -271,6 +273,8 @@ class CriteriosEvaluacionService
 
         if ($criterios === []) {
             $errores['criterios'] = 'Agrega al menos un criterio.';
+        } elseif (count($criterios) > self::MAXIMO_CRITERIOS) {
+            $errores['criterios'] = 'Cada bloque admite máximo ' . self::MAXIMO_CRITERIOS . ' criterios.';
         } elseif ($errores === []) {
             $suma = array_sum(array_column($limpios, 'puntaje'));
             if ($suma !== self::SUMA_BLOQUE) {

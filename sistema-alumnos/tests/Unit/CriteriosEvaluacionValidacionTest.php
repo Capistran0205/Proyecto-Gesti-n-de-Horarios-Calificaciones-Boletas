@@ -64,6 +64,30 @@ class CriteriosEvaluacionValidacionTest extends TestCase
         $this->assertStringContainsString('Faltan 5 puntos.', $errores['criterios'][0]);
     }
 
+    public function test_admite_hasta_5_criterios_y_no_mas(): void
+    {
+        $cinco = [
+            ['nombre' => 'Examen', 'puntaje' => 4],
+            ['nombre' => 'Tareas', 'puntaje' => 2],
+            ['nombre' => 'Proyecto', 'puntaje' => 2],
+            ['nombre' => 'Participación', 'puntaje' => 1],
+            ['nombre' => 'Asistencia', 'puntaje' => 1],
+        ];
+        $this->assertSame([], $this->errores($cinco));
+
+        // Seis criterios que suman 10 también se rechazan
+        $seis = [
+            ['nombre' => 'Examen', 'puntaje' => 2],
+            ['nombre' => 'Tareas', 'puntaje' => 2],
+            ['nombre' => 'Proyecto', 'puntaje' => 2],
+            ['nombre' => 'Participación', 'puntaje' => 2],
+            ['nombre' => 'Libreta', 'puntaje' => 1],
+            ['nombre' => 'Asistencia', 'puntaje' => 1],
+        ];
+        $errores = $this->errores($seis);
+        $this->assertStringContainsString('máximo 5 criterios', $errores['criterios'][0]);
+    }
+
     public function test_sin_criterios_no_es_valido(): void
     {
         $this->assertArrayHasKey('criterios', $this->errores([]));

@@ -174,7 +174,8 @@
                     </template>
                 </div>
 
-                <button type="button" class="btn btn-borde" @click="agregar()" :disabled="filas.length >= 20">+ Agregar criterio</button>
+                <button type="button" class="btn btn-borde" @click="agregar()" :disabled="filas.length >= MAXIMO">+ Agregar criterio</button>
+                <small class="ayuda" x-show="filas.length >= MAXIMO" x-cloak>Máximo {{ \App\Services\CriteriosEvaluacionService::MAXIMO_CRITERIOS }} criterios por bloque.</small>
 
                 {{-- Total en vivo: verde = 10, ámbar = faltan puntos, rojo = se pasa. --}}
                 <div class="cri-total" :class="estadoTotal" role="status" aria-live="polite">

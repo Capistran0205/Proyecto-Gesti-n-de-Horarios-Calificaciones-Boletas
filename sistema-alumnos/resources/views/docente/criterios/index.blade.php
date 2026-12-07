@@ -64,7 +64,7 @@
                                        class="cal-chip {{ $bloque['definido'] ? 'completo' : 'sin_criterios' }}"
                                        aria-label="Bloque {{ $numero }} de {{ $fila['clave'] }}: {{ $bloque['definido'] ? 'criterios definidos' : 'sin criterios' }}">
                                         @if ($bloque['definido'])
-                                            <strong>10 / 10@if ($bloque['bloqueado']) <span aria-hidden="true">🔒</span>@endif</strong>
+                                            <strong>10 / 10 @if ($bloque['bloqueado']) <span aria-hidden="true">🔒</span>@endif</strong>
                                             <span>{{ $bloque['criterios']->count() }} {{ $bloque['criterios']->count() === 1 ? 'criterio' : 'criterios' }} · {{ $bloque['bloqueado'] ? 'bloqueado' : 'editable' }}</span>
                                             @if ($bloque['bloqueado'])<span>Ver criterios</span>@endif
                                         @else

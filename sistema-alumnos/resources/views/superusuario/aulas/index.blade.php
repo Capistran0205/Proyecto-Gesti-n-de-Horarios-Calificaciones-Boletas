@@ -48,8 +48,7 @@
                         @endforeach
                     </select>
                 </div>
-                {{-- Sin JavaScript, Enter en el buscador también envía el formulario; este botón queda oculto --}}
-                <noscript><button type="submit" class="btn btn-primario">Buscar</button></noscript>
+                <a href="{{ route('superusuario.aulas.index') }}" class="btn btn-borde">Limpiar</a>
             </form>
         @endif
 

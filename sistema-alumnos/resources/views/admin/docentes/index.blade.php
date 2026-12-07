@@ -47,15 +47,17 @@
         </div>
     @endif
 
-    {{-- Buscador: por número de empleado o nombre, y filtros por área, por estado (activo o de baja) y por si ya eligieron materias --}}
-    <form method="GET" action="{{ route('admin.docentes.index') }}" class="filtros">
+    {{-- Buscador: por número de empleado o nombre, y filtros por área, por estado (activo o de baja) y por si ya eligieron materias; se aplican solos al escribir o al elegir un valor --}}
+    <form method="GET" action="{{ route('admin.docentes.index') }}" class="filtros" x-data>
         <div class="grupo crece">
             <label class="etiqueta" for="buscar">Buscar</label>
-            <input class="entrada" type="search" id="buscar" name="buscar" value="{{ $buscar }}" placeholder="Número de empleado o nombre">
+            <input class="entrada" type="search" id="buscar" name="buscar" value="{{ $buscar }}" autocomplete="off" placeholder="Número de empleado o nombre"
+                @if ($buscar !== '') autofocus onfocus="this.setSelectionRange(this.value.length, this.value.length)" @endif
+                @input.debounce.500ms="$el.form.requestSubmit()">
         </div>
         <div class="grupo fijo">
             <label class="etiqueta" for="area">Área</label>
-            <select class="entrada" id="area" name="area">
+            <select class="entrada" id="area" name="area" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($area === 'todos')>Todas</option>
                 @foreach ($areas as $areaDisciplinar)
                     <option value="{{ $areaDisciplinar->id }}" @selected($area === (string) $areaDisciplinar->id)>{{ $areaDisciplinar->descripcion }}</option>
@@ -64,7 +66,7 @@
         </div>
         <div class="grupo medio">
             <label class="etiqueta" for="estado">Estado</label>
-            <select class="entrada" id="estado" name="estado">
+            <select class="entrada" id="estado" name="estado" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($estado === 'todos')>Todos</option>
                 <option value="1" @selected($estado === '1')>Activo</option>
                 <option value="0" @selected($estado === '0')>De baja</option>
@@ -72,12 +74,11 @@
         </div>
         <div class="grupo fijo">
             <label class="etiqueta" for="materias">Materias</label>
-            <select class="entrada" id="materias" name="materias">
+            <select class="entrada" id="materias" name="materias" @change="$el.form.requestSubmit()">
                 <option value="todas" @selected($materias !== 'sin')>Todos</option>
                 <option value="sin" @selected($materias === 'sin')>Sin materias elegidas</option>
             </select>
         </div>
-        <button type="submit" class="btn btn-primario">Buscar</button>
         <a href="{{ route('admin.docentes.index') }}" class="btn btn-borde">Limpiar</a>
     </form>
 

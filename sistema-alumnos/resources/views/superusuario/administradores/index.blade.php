@@ -17,22 +17,23 @@
                     administrador</a>
             </div>
         </div>
-        {{-- Filtros por GET: la búsqueda queda en la URL y la paginación la conserva (withQueryString en el controlador) --}}
-        <form method="GET" action="{{ route('superusuario.administradores.index') }}" class="filtros">
+        {{-- Filtros por GET: se aplican solos al escribir o al elegir un estado; quedan en la URL y la paginación los conserva (withQueryString en el controlador) --}}
+        <form method="GET" action="{{ route('superusuario.administradores.index') }}" class="filtros" x-data>
             <div class="grupo crece">
                 <label class="etiqueta" for="buscar">Buscar</label>
                 <input class="entrada" type="search" id="buscar" name="buscar" value="{{ $buscar }}"
-                    placeholder="Número de empleado o nombre">
+                    autocomplete="off" placeholder="Número de empleado o nombre"
+                    @if ($buscar !== '') autofocus onfocus="this.setSelectionRange(this.value.length, this.value.length)" @endif
+                    @input.debounce.500ms="$el.form.requestSubmit()">
             </div>
             <div class="grupo fijo">
                 <label class="etiqueta" for="estado">Estado</label>
-                <select class="entrada" id="estado" name="estado">
+                <select class="entrada" id="estado" name="estado" @change="$el.form.requestSubmit()">
                     <option value="todos" @selected($estado === 'todos')>Todos</option>
                     <option value="1" @selected($estado === '1')>Activos</option>
                     <option value="0" @selected($estado === '0')>De baja</option>
                 </select>
             </div>
-            <button type="submit" class="btn btn-primario">Buscar</button>
             <a href="{{ route('superusuario.administradores.index') }}" class="btn btn-borde">Limpiar</a>
         </form>
 

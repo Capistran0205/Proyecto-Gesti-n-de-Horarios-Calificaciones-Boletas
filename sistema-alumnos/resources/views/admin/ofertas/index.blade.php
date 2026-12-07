@@ -52,11 +52,11 @@
         </div>
     </div>
 
-    {{-- Filtros: periodo, tipo (CA o FL) y semestre. "Abrir oferta" solo aparece en el periodo vigente cuando quedan opciones sin oferta --}}
-    <form method="GET" action="{{ route('admin.ofertas.index') }}" class="filtros">
+    {{-- Filtros: periodo, tipo (CA o FL) y semestre; se aplican solos al elegir un valor. "Abrir oferta" solo aparece en el periodo vigente cuando quedan opciones sin oferta --}}
+    <form method="GET" action="{{ route('admin.ofertas.index') }}" class="filtros" x-data>
         <div class="grupo fijo">
             <label class="etiqueta" for="periodo">Periodo</label>
-            <select class="entrada" id="periodo" name="periodo">
+            <select class="entrada" id="periodo" name="periodo" @change="$el.form.requestSubmit()">
                 @foreach ($periodos as $opcionPeriodo)
                     <option value="{{ $opcionPeriodo->id }}" @selected($opcionPeriodo->id === $idPeriodo)>{{ $opcionPeriodo->rango_corto }}{{ $opcionPeriodo->id === $periodoVigente?->id ? ' (vigente)' : '' }}</option>
                 @endforeach
@@ -64,7 +64,7 @@
         </div>
         <div class="grupo fijo">
             <label class="etiqueta" for="tipo">Tipo</label>
-            <select class="entrada" id="tipo" name="tipo">
+            <select class="entrada" id="tipo" name="tipo" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($tipo === 'todos')>Todos</option>
                 @foreach ($tipos as $valor => $texto)
                     <option value="{{ $valor }}" @selected($tipo === (string) $valor)>{{ $texto }}</option>
@@ -73,14 +73,13 @@
         </div>
         <div class="grupo medio-ancho">
             <label class="etiqueta" for="semestre">Semestre</label>
-            <select class="entrada" id="semestre" name="semestre">
+            <select class="entrada" id="semestre" name="semestre" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($semestre === 'todos')>Todos</option>
                 @for ($numero = \App\Models\Alumno::SEMESTRE_MINIMO; $numero <= \App\Models\Alumno::SEMESTRE_MAXIMO; $numero++)
                     <option value="{{ $numero }}" @selected($semestre === (string) $numero)>{{ $numero }}</option>
                 @endfor
             </select>
         </div>
-        <button type="submit" class="btn btn-borde">Buscar</button>
         <a href="{{ route('admin.ofertas.index') }}" class="btn btn-borde">Limpiar</a>
         @if ($puedeAbrir)
             <a href="{{ route('admin.ofertas.create') }}" class="btn btn-primario" style="margin-left: auto">Abrir oferta</a>

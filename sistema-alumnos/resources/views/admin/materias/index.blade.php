@@ -16,16 +16,18 @@
                 <a href="{{ route('admin.materias.create') }}" class="btn btn-primario">+ Nueva materia</a>
             </div>
         </div>
-        {{-- Formulario con filtros por GET: quedan en la URL y la paginación los conserva (withQueryString en el controlador) --}}
-        <form method="GET" action="{{ route('admin.materias.index') }}" class="filtros">
+        {{-- Formulario con filtros por GET: se aplican solos al escribir o al elegir un valor; quedan en la URL y la paginación los conserva (withQueryString en el controlador) --}}
+        <form method="GET" action="{{ route('admin.materias.index') }}" class="filtros" x-data>
             <div class="grupo crece">
                 <label class="etiqueta" for="buscar">Buscar</label>
                 <input class="entrada" type="search" id="buscar" name="buscar" value="{{ $buscar }}"
-                    placeholder="Clave o nombre">
+                    autocomplete="off" placeholder="Clave o nombre"
+                    @if ($buscar !== '') autofocus onfocus="this.setSelectionRange(this.value.length, this.value.length)" @endif
+                    @input.debounce.500ms="$el.form.requestSubmit()">
             </div>
             <div class="grupo medio">
                 <label class="etiqueta" for="semestre">Semestre</label>
-                <select class="entrada" id="semestre" name="semestre">
+                <select class="entrada" id="semestre" name="semestre" @change="$el.form.requestSubmit()">
                     <option value="todos" @selected($semestre === 'todos')>Todos</option>
                     @foreach (range(1, 6) as $numero)
                         <option value="{{ $numero }}" @selected($semestre === (string) $numero)>{{ $numero }}</option>
@@ -34,7 +36,7 @@
             </div>
             <div class="grupo medio-ancho">
                 <label class="etiqueta" for="tipo">Tipo</label>
-                <select class="entrada" id="tipo" name="tipo">
+                <select class="entrada" id="tipo" name="tipo" @change="$el.form.requestSubmit()">
                     <option value="todos" @selected($tipo === 'todos')>Todos</option>
                     @foreach ($tipos as $valor => $texto)
                         <option value="{{ $valor }}" @selected($tipo === (string) $valor)>{{ $texto }}</option>
@@ -43,13 +45,12 @@
             </div>
             <div class="grupo medio">
                 <label class="etiqueta" for="estado">Estado</label>
-                <select class="entrada" id="estado" name="estado">
+                <select class="entrada" id="estado" name="estado" @change="$el.form.requestSubmit()">
                     <option value="todos" @selected($estado === 'todos')>Todos</option>
                     <option value="1" @selected($estado === '1')>Activo</option>
                     <option value="0" @selected($estado === '0')>De baja</option>
                 </select>
             </div>
-            <button type="submit" class="btn btn-primario">Buscar</button>
             <a href="{{ route('admin.materias.index') }}" class="btn btn-borde">Limpiar</a>
         </form>
 

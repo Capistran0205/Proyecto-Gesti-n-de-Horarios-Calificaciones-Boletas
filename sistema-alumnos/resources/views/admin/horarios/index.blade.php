@@ -26,14 +26,14 @@
         </div>
     </div>
 
-    {{-- Filtros: semestre y estado del horario (completo, incompleto o sin horario). Si ya se había elegido un periodo, se conserva --}}
-    <form method="GET" action="{{ route('admin.horarios.index') }}" class="filtros">
+    {{-- Filtros: semestre y estado del horario (completo, incompleto o sin horario); se aplican solos al elegir un valor. Si ya se había elegido un periodo, se conserva --}}
+    <form method="GET" action="{{ route('admin.horarios.index') }}" class="filtros" x-data>
         @if (request()->filled('periodo'))
             <input type="hidden" name="periodo" value="{{ $idPeriodo }}">
         @endif
         <div class="grupo medio-ancho">
             <label class="etiqueta" for="semestre">Semestre</label>
-            <select class="entrada" id="semestre" name="semestre">
+            <select class="entrada" id="semestre" name="semestre" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($semestre === 'todos')>Todos</option>
                 @for ($numero = \App\Models\Alumno::SEMESTRE_MINIMO; $numero <= \App\Models\Alumno::SEMESTRE_MAXIMO; $numero++)
                     <option value="{{ $numero }}" @selected($semestre === (string) $numero)>{{ $numero }}</option>
@@ -42,14 +42,13 @@
         </div>
         <div class="grupo fijo">
             <label class="etiqueta" for="estado">Estado del horario</label>
-            <select class="entrada" id="estado" name="estado">
+            <select class="entrada" id="estado" name="estado" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($estado === 'todos')>Todos</option>
                 <option value="completo" @selected($estado === 'completo')>Completo</option>
                 <option value="incompleto" @selected($estado === 'incompleto')>Incompleto</option>
                 <option value="sin_horario" @selected($estado === 'sin_horario')>Sin horario</option>
             </select>
         </div>
-        <button type="submit" class="btn btn-primario">Buscar</button>
         <a href="{{ route('admin.horarios.index') }}" class="btn btn-borde">Limpiar</a>
     </form>
 

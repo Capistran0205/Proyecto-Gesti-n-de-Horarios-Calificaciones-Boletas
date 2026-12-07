@@ -29,15 +29,17 @@
         </div>
     </div>
 
-    {{-- Buscador por matrícula o nombre, y filtros por semestre, grupo (del periodo en curso) y estado (activo o de baja) --}}
-    <form method="GET" action="{{ route('admin.alumnos.index') }}" class="filtros">
+    {{-- Buscador por matrícula o nombre, y filtros por semestre, grupo (del periodo en curso) y estado (activo o de baja); se aplican solos al escribir o al elegir un valor --}}
+    <form method="GET" action="{{ route('admin.alumnos.index') }}" class="filtros" x-data>
         <div class="grupo crece">
             <label class="etiqueta" for="buscar">Buscar</label>
-            <input class="entrada" type="search" id="buscar" name="buscar" value="{{ $buscar }}" placeholder="Matrícula o nombre">
+            <input class="entrada" type="search" id="buscar" name="buscar" value="{{ $buscar }}" autocomplete="off" placeholder="Matrícula o nombre"
+                @if ($buscar !== '') autofocus onfocus="this.setSelectionRange(this.value.length, this.value.length)" @endif
+                @input.debounce.500ms="$el.form.requestSubmit()">
         </div>
         <div class="grupo medio">
             <label class="etiqueta" for="semestre">Semestre</label>
-            <select class="entrada" id="semestre" name="semestre">
+            <select class="entrada" id="semestre" name="semestre" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($semestre === 'todos')>Todos</option>
                 @for ($numero = \App\Models\Alumno::SEMESTRE_MINIMO; $numero <= \App\Models\Alumno::SEMESTRE_MAXIMO; $numero++)
                     <option value="{{ $numero }}" @selected($semestre === (string) $numero)>{{ $numero }}</option>
@@ -46,7 +48,7 @@
         </div>
         <div class="grupo medio">
             <label class="etiqueta" for="grupo">Grupo</label>
-            <select class="entrada" id="grupo" name="grupo">
+            <select class="entrada" id="grupo" name="grupo" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($grupo === 'todos')>Todos</option>
                 @foreach ($grupos as $grupoVigente)
                     <option value="{{ $grupoVigente->id }}" @selected($grupo === (string) $grupoVigente->id)>{{ $grupoVigente->nombre }}</option>
@@ -55,13 +57,12 @@
         </div>
         <div class="grupo medio">
             <label class="etiqueta" for="estado">Estado</label>
-            <select class="entrada" id="estado" name="estado">
+            <select class="entrada" id="estado" name="estado" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($estado === 'todos')>Todos</option>
                 <option value="1" @selected($estado === '1')>Activo</option>
                 <option value="0" @selected($estado === '0')>De baja</option>
             </select>
         </div>
-        <button type="submit" class="btn btn-primario">Buscar</button>
         <a href="{{ route('admin.alumnos.index') }}" class="btn btn-borde">Limpiar</a>
     </form>
 

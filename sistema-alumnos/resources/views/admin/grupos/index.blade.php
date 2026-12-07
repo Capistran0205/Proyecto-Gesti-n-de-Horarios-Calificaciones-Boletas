@@ -16,10 +16,11 @@
         </div>
     </div>
 
-    <form method="GET" action="{{ route('admin.grupos.index') }}" class="filtros">
+    {{-- Los filtros se aplican solos al elegir un valor --}}
+    <form method="GET" action="{{ route('admin.grupos.index') }}" class="filtros" x-data>
         <div class="grupo crece">
             <label class="etiqueta" for="periodo">Periodo</label>
-            <select class="entrada" id="periodo" name="periodo">
+            <select class="entrada" id="periodo" name="periodo" @change="$el.form.requestSubmit()">
                 @foreach ($periodos as $periodo)
                     <option value="{{ $periodo->id }}" @selected((int) $idPeriodo === (int) $periodo->id)>{{ $periodo->nombre }}{{ $periodoVigente?->id === $periodo->id ? ' (vigente)' : '' }}</option>
                 @endforeach
@@ -27,14 +28,13 @@
         </div>
         <div class="grupo medio">
             <label class="etiqueta" for="semestre">Semestre</label>
-            <select class="entrada" id="semestre" name="semestre">
+            <select class="entrada" id="semestre" name="semestre" @change="$el.form.requestSubmit()">
                 <option value="todos" @selected($semestre === 'todos')>Todos</option>
                 @for ($numero = \App\Models\Alumno::SEMESTRE_MINIMO; $numero <= \App\Models\Alumno::SEMESTRE_MAXIMO; $numero++)
                     <option value="{{ $numero }}" @selected($semestre === (string) $numero)>{{ $numero }}</option>
                 @endfor
             </select>
         </div>
-        <button type="submit" class="btn btn-primario">Buscar</button>
         <a href="{{ route('admin.grupos.index') }}" class="btn btn-borde">Limpiar</a>
     </form>
 

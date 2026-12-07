@@ -163,7 +163,7 @@
                                 <div class="cri-puntaje">
                                     <button type="button" class="btn btn-mini" @click="cambiar(fila, -1); limpiarError(i)" aria-label="Restar un punto">−</button>
                                     <input type="text" inputmode="numeric" autocomplete="off" maxlength="3"
-                                           :name="'criterios[' + i + '][puntaje]'" x-model="fila.puntaje" @input="limpiarError(i)"
+                                           :name="'criterios[' + i + '][puntaje]'" x-model="fila.puntaje" @input="filtrarPuntaje(fila, $event); limpiarError(i)"
                                            class="cri-entrada cri-entrada-puntaje" :class="{ 'cal-error': errorPuntaje(fila, i) !== '' }">
                                     <button type="button" class="btn btn-mini" @click="cambiar(fila, 1); limpiarError(i)" aria-label="Sumar un punto">+</button>
                                 </div>

@@ -5,6 +5,12 @@
     window.definirCriterios = function (filas, errores, guardados) {
         const texto = function (valor) { return String(valor === null || valor === undefined ? '' : valor).trim(); };
         const clave = function (lista) { return JSON.stringify(lista.map(function (f) { return [texto(f.nombre), texto(f.puntaje)]; })); };
+        // Lo que se puede escribir en el puntaje: solo dígitos y un entero de 1 a 10. Si el número se pasa de 10, se quitan dígitos del final hasta que quepa ("15" queda "1").
+        const soloPuntaje = function (valor) {
+            let t = String(valor).replace(/\D/g, '').replace(/^0+/, '');
+            while (t !== '' && parseInt(t, 10) > 10) t = t.slice(0, -1);
+            return t;
+        };
         let contador = 0;
         const conLlave = function (lista) { return lista.map(function (f) { return { k: ++contador, nombre: f.nombre, puntaje: f.puntaje }; }); };
 
@@ -30,6 +36,12 @@
                 return n < 1 || n > 10 ? 'El puntaje debe estar entre 1 y 10.' : '';
             },
             limpiarError(i) { if (this.errores[i]) this.errores[i] = {}; },
+            // Al escribir o pegar en el puntaje: deja en el campo solo lo que vale (nada fuera de 1 a 10).
+            filtrarPuntaje(fila, evento) {
+                const limpio = soloPuntaje(evento.target.value);
+                evento.target.value = limpio;
+                fila.puntaje = limpio;
+            },
 
             // Total de puntos: solo suman los puntajes enteros escritos.
             get total() {

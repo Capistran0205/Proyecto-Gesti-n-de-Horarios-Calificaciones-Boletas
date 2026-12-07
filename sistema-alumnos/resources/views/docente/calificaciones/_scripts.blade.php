@@ -7,6 +7,17 @@
         const texto = function (valor) { return String(valor === null || valor === undefined ? '' : valor).trim(); };
         const decimas = function (valor) { return Math.round(parseFloat(valor) * 10); };
         const formato = /^\d{1,2}(\.\d)?$/;
+        // Lo que se puede escribir en una celda: solo dígitos y un punto, un solo decimal y nunca más que el máximo del criterio.
+        // Si se pasa, se quitan caracteres del final hasta que quepa ("4" con máximo 3 queda vacío; "3.5" queda "3").
+        const soloPuntos = function (valor, maximo) {
+            let t = String(valor).replace(/[^\d.]/g, '');
+            const punto = t.indexOf('.');
+            if (punto !== -1) t = t.slice(0, punto + 1) + t.slice(punto + 1).replace(/\./g, '').slice(0, 1);
+            t = t.replace(/^0+(?=\d)/, '').replace(/^\./, '0.');
+            let recortado = false;
+            while (t !== '' && parseFloat(t) > Number(maximo)) { t = t.slice(0, -1); recortado = true; }
+            return recortado ? t.replace(/\.$/, '') : t;
+        };
 
         return {
             criterios: criterios,
@@ -35,6 +46,14 @@
                 return '';
             },
             mensaje(id) { return this.errores[id] || this.errorLocal(id); },
+
+            // Al escribir o pegar en una celda: deja en el campo solo lo que vale (de 0 al máximo del criterio, un decimal).
+            limitar(id, criterio, evento) {
+                const limpio = soloPuntos(evento.target.value, criterio.max);
+                evento.target.value = limpio;
+                if (!this.valores[id]) this.valores[id] = {};
+                this.valores[id][criterio.id] = limpio;
+            },
 
             // Una celda se marca en rojo si lo escrito en ella no vale, o si está vacía mientras otra de su fila tiene algo.
             celdaInvalida(id, c) {

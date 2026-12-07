@@ -153,7 +153,7 @@
                                         <td>
                                             <input type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="—"
                                                    name="puntos[{{ $id }}][{{ $criterio->id }}]" value="{{ $valores[$id][$criterio->id] }}"
-                                                   x-model="valores[{{ $id }}][{{ $criterio->id }}]" @input="errores[{{ $id }}] = ''"
+                                                   x-model="valores[{{ $id }}][{{ $criterio->id }}]" @input="limitar({{ $id }}, criterios[{{ $loop->index }}], $event); errores[{{ $id }}] = ''"
                                                    class="cal-entrada" :class="{ 'cal-error': celdaInvalida({{ $id }}, criterios[{{ $loop->index }}]) }"
                                                    aria-label="{{ $criterio->nombre }} de {{ $alumno['nombre'] }} (máximo {{ $criterio->puntaje }})">
                                         </td>

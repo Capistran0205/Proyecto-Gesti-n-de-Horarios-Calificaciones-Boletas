@@ -1,5 +1,5 @@
 -- Plan 09 (HU-11): criterios de evaluación por bloque y puntos por alumno y criterio.
--- Cambio 5 del esquema. REQUIERE APROBACIÓN del equipo/PO antes de aplicarse.
+-- Cambio 5 del esquema (aprobado). Solo para bases existentes: una base nueva ya lo trae en esquema_preparatoria.sql.
 -- Aplicar una sola vez (crea tablas), después de los cambios 1 a 4:
 --   Get-Content .\PostgreSQL\db\actualizaciones\plan09_criterios.sql | docker exec -i portal_pg psql -U portal -d portal_escolar -v ON_ERROR_STOP=1
 -- calificacion_alumno NO cambia: sigue guardando el resultado del bloque (CHECK 5 a 10).

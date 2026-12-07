@@ -1,6 +1,6 @@
 # Cambios al esquema de la base de datos
 
-Comandos para llevar una base existente (creada con una versión anterior de `esquema_preparatoria.sql`) al esquema actual. Los cambios 1 a 3 ya están reflejados en `PostgreSQL/db/init/esquema_preparatoria.sql`, así que una base nueva no necesita este archivo.
+Comandos para llevar una base existente (creada con una versión anterior de `esquema_preparatoria.sql`) al esquema actual. Los cambios 1 a 5 ya están reflejados en `PostgreSQL/db/init/esquema_preparatoria.sql`, así que una base nueva no necesita este archivo.
 
 Los cambios se listan en el orden en que se hicieron. Se pueden ejecutar varias veces sin error (usan `IF NOT EXISTS` / `IF EXISTS`) y no borran datos.
 
@@ -10,7 +10,7 @@ Los cambios se listan en el orden en que se hicieron. Se pueden ejecutar varias 
 | 2 | Docente elige materias | `docente_materia` | Columna `estado` (baja lógica) |
 | 3 | Aula fija por grupo | `grupo` | Columna `id_salon` e índice único por periodo |
 | 4 | Elección de CA y FL (Plan 13, etapa A) | `opcion_ca_fl`, `oferta_materia`, `alumno_materia`, `materia`, `alumno`, `detalle_horario_grupo`, `calificacion_alumno` y vistas | Script aparte: [`plan13_ca_fl.sql`](plan13_ca_fl.sql) (no se repite abajo) |
-| 5 | Criterios de evaluación (Plan 09, HU-11) | `criterio_evaluacion`, `calificacion_criterio` | Script aparte: [`plan09_criterios.sql`](plan09_criterios.sql) (no se repite abajo). **Requiere aprobación.** Se aplica una sola vez, después del 4 |
+| 5 | Criterios de evaluación (Plan 09, HU-11) | `criterio_evaluacion`, `calificacion_criterio` | Script aparte: [`plan09_criterios.sql`](plan09_criterios.sql) (no se repite abajo). Se aplica una sola vez, después del 4 |
 
 ## Cómo aplicarlos
 

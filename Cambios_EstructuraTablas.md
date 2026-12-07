@@ -1,4 +1,4 @@
-Los cambios de esquema son cinco: los cuatro primeros ya están aplicados y el quinto (criterios de evaluación, Plan 09) está pendiente de aprobación. Las etapas B y C del Plan 13 no tocaron el esquema. Solo usan las tablas de la etapa A. La etapa D tampoco cambia el esquema.
+Los cambios de esquema son cinco, todos aprobados y aplicados (el quinto, criterios de evaluación del Plan 09, ya está aprobado). Las etapas B y C del Plan 13 no tocaron el esquema. Solo usan las tablas de la etapa A. La etapa D tampoco cambia el esquema.
 
 Los cambios 1 a 3 son los del bloque "Script completo" de cambios_esquema_sesion.md. El cambio 4 está en plan13_ca_fl.sql. Aquí van los dos, en el orden en que se aplican.
 
@@ -201,8 +201,8 @@ JOIN salon s                 ON s.id = d.id_salon
 JOIN usuario u               ON u.id = d.id_docente;
 
 COMMIT;
-Cambio 5: criterios de evaluación (Plan 09, HU-11) — PENDIENTE DE APROBACIÓN
-Aplícalo una sola vez, después del cambio 4, solo cuando el equipo y el PO lo aprueben. Crea tablas, así que no se puede repetir. Es el mismo script de `PostgreSQL/db/actualizaciones/plan09_criterios.sql`. `calificacion_alumno` no cambia.
+Cambio 5: criterios de evaluación (Plan 09, HU-11)
+Aplícalo una sola vez, después del cambio 4. Crea tablas, así que no se puede repetir. Es el mismo script de `PostgreSQL/db/actualizaciones/plan09_criterios.sql`. `calificacion_alumno` no cambia.
 
 BEGIN;
 
@@ -248,4 +248,4 @@ Con -v ON_ERROR_STOP=1, si algo falla se revierte todo el bloque y no queda a me
 
 Dos observaciones
 Texto desactualizado (corregido): cambios_esquema_sesion.md ya dice "cambios 1 a 3" en su título y lista los cambios 4 y 5 en la tabla.
-Cuándo hace falta: una base nueva no necesita ninguno de estos scripts, porque esquema_preparatoria.sql ya incluye los cambios 1 a 3. Para la base de un compañero que ya existe, sí hay que aplicarlos en orden: 1 a 3, luego el 4 y, cuando se apruebe, el 5.
+Cuándo hace falta: una base nueva no necesita ninguno de estos scripts, porque esquema_preparatoria.sql ya incluye los cambios 1 a 5. Para la base de un compañero que ya existe, sí hay que aplicarlos en orden: 1 a 3, luego el 4 y el 5.

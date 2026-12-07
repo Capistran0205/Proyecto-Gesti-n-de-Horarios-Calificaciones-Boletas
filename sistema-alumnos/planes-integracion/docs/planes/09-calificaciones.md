@@ -5,7 +5,7 @@
 
 ## Tablas
 `calificacion_alumno` (+ lectura de horario y grupos). **`calificacion_alumno` no cambia:** sigue guardando el resultado del bloque (`CHECK` de 5 a 10, `NUMERIC(4,2)`).
-Tablas nuevas (cambio 5 del esquema, [`plan09_criterios.sql`](../../../../PostgreSQL/db/actualizaciones/plan09_criterios.sql), **requiere aprobación**): `criterio_evaluacion` y `calificacion_criterio`.
+Tablas nuevas (cambio 5 del esquema, [`plan09_criterios.sql`](../../../../PostgreSQL/db/actualizaciones/plan09_criterios.sql), aprobado; ya incluido en `esquema_preparatoria.sql`): `criterio_evaluacion` y `calificacion_criterio`.
 
 > **Actualización del PO (4-dic-2026):** se descarta el 70/30 y el docente deja de calcular la nota fuera del sistema. Definen criterios con puntaje por bloque y capturan puntos por criterio. Origen: `criterios_evaluacion.md`. Las reglas de abajo ya reflejan el cambio.
 

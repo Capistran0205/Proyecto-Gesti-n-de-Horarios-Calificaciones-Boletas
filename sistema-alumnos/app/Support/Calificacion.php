@@ -47,6 +47,25 @@ class Calificacion
     }
 
     /**
+     * Calificación de un bloque a partir de los puntos que el alumno obtuvo en cada criterio (Plan 09).
+     * Recibe la lista de puntos (con un decimal). Devuelve [suma, calificación, piso]:
+     * la suma tal cual; la calificación, que es la suma pero nunca menor a 5 (MINIMA); y si se aplicó el piso (suma menor a 5).
+     * Ejemplo: 4.5 + 3.8 + 1 da suma 9.3 y calificación 9.3; 1.2 + 0.8 + 0 da suma 2.0, calificación 5.0 y piso verdadero.
+     */
+    public static function deCriterios(array $puntos): array
+    {
+        $sumaDecimas = array_sum(array_map(fn ($punto) => self::aDecimas($punto), $puntos));
+        $piso = $sumaDecimas < self::MINIMA * 10;
+        $calificacionDecimas = min(max($sumaDecimas, self::MINIMA * 10), self::MAXIMA * 10);
+
+        return [
+            'suma' => self::deDecimas($sumaDecimas),
+            'calificacion' => self::deDecimas($calificacionDecimas),
+            'piso' => $piso,
+        ];
+    }
+
+    /**
      * Calificación final de la materia: el promedio de los tres parciales (la suma entre 3), redondeado a un decimal.
      * Solo se calcula si están los tres parciales; si falta alguno, devuelve null (vacío).
      * Recibe la lista [1 => parcial 1, 2 => parcial 2, 3 => parcial 3]; un parcial ausente o nulo cuenta como faltante.

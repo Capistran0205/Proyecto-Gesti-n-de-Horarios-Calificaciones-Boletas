@@ -16,7 +16,10 @@ Las mismas del Plan 10, más `especialidad` y `periodo_escolar`.
 - Es la boleta **del semestre del grupo** en el periodo seleccionado (por defecto el vigente).
 - La calificación final de cada materia es el promedio de los tres bloques (suma entre 3), calculada con `App\Support\Calificacion`.
 - El promedio general es el promedio de las calificaciones finales de las materias de la boleta.
-- **Decisión tomada:** la boleta está disponible cuando **todas las materias del grupo tienen los tres bloques capturados** (equivale a la "carga final cerrada", ya que la apertura/cierre de captura está fuera de alcance). Si falta alguna, se informa qué materias faltan y no se genera.
+- **Decisión tomada:** la boleta está disponible cuando **todas las materias del grupo, más la CA y la FL del alumno, tienen los tres bloques capturados** (equivale a la "carga final cerrada", ya que la apertura/cierre de captura está fuera de alcance). Si falta alguna, se informa qué materias faltan y no se genera.
+- **CA y FL (Plan 13, RN-CAFL-11):** se listan junto a las materias del grupo y todas entran al promedio general. Su materia es la de la opción del alumno en el semestre del grupo.
+- **Bloqueo por opción faltante (RN-CAFL-12, confirmada por el PO):** `BoletaRequisitosService` bloquea la boleta si falta registrar la CA (1.º y 2.º) o la CA o la FL (3.º en adelante). El mensaje dice qué falta. "Mis calificaciones" no se bloquea.
+- Las calificaciones de los bloques salen de `calificacion_alumno` (suma de los criterios, con piso de 5, Plan 09): la boleta no muestra el desglose por criterio.
 - Solo números: no hay NP, "A" ni "N/A" por ahora (ver Plan 09).
 
 ## Formato de la escuela (referencia)

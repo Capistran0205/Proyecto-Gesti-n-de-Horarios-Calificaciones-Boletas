@@ -281,6 +281,23 @@ class Docente extends Model
             ->exists();
     }
 
+    // ¿Es el docente de esa oferta de CA/FL? Es la condición para calificar a sus inscritos (Plan 13, RN-CAFL-11)
+    public function imparteOferta(int $idOferta): bool
+    {
+        return $this->ofertas()->whereKey($idOferta)->exists();
+    }
+
+    // ¿Imparte esa materia en el periodo, en algún grupo o en una oferta de CA/FL? Es la condición para definir sus criterios de evaluación (Plan 09).
+    // vw_horario_docente trae tanto las clases de grupo como las de oferta, así que una sola consulta cubre los dos casos.
+    public function imparteMateria(int $idMateria, int $idPeriodo): bool
+    {
+        return DB::table('vw_horario_docente')
+            ->where('id_docente', $this->id_docente)
+            ->where('id_periodo', $idPeriodo)
+            ->where('id_materia', $idMateria)
+            ->exists();
+    }
+
     // Plaza de tiempo completo: 40 horas (el límite de 3 materias distintas se revisa en el horario
     public function esTiempoCompleto(): bool
     {

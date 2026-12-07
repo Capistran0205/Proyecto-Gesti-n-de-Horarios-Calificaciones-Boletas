@@ -57,6 +57,11 @@ class BoletaController extends Controller
                 ->with('error', $contexto['periodo'] ? 'Aún no tienes grupo asignado.' : 'No hay un periodo escolar registrado.');
         }
 
+        // Si no tiene registrada su CA o su FL (RN-CAFL-12), no se genera y el aviso dice qué falta.
+        if ($datos['mensaje_requisitos'] !== null) {
+            return redirect()->route('alumno.boleta.index')->with('error', $datos['mensaje_requisitos']);
+        }
+
         // Si falta alguna calificación, no se genera.
         if (! $datos['disponible']) {
             return redirect()->route('alumno.boleta.index')

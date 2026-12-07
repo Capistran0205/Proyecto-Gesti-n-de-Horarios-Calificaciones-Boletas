@@ -5,15 +5,21 @@ namespace Tests\Feature;
 // use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
+/**
+ * La raíz del sitio no muestra una página: manda al panel (routes/web.php: Route::redirect('/', '/panel')),
+ * y el panel, que exige sesión, manda al inicio de sesión a quien no la tiene. No usa la base de datos.
+ */
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    // La raíz "/" redirige al panel (antes la prueba esperaba una página 200, como en una instalación nueva de Laravel)
+    public function test_la_raiz_redirige_al_panel(): void
     {
-        $response = $this->get('/');
+        $this->get('/')->assertRedirect('/panel');
+    }
 
-        $response->assertStatus(200);
+    // Un visitante sin sesión que entra al panel termina en el inicio de sesión
+    public function test_un_visitante_sin_sesion_es_enviado_al_login(): void
+    {
+        $this->get('/panel')->assertRedirect(route('login'));
     }
 }

@@ -20,6 +20,7 @@ use App\Http\Controllers\Alumno\MisCalificacionesController;
 use App\Http\Controllers\CambioContrasenaController;
 use App\Http\Controllers\Docente\CalificacionController;
 use App\Http\Controllers\Docente\CriterioEvaluacionController;
+use App\Http\Controllers\Docente\DisponibilidadController;
 use App\Http\Controllers\Docente\MiHorarioController;
 use App\Http\Controllers\Docente\PerfilAcademicoController;
 use App\Http\Controllers\PasswordRecoveryController;
@@ -227,6 +228,10 @@ Route::middleware('auth')->group(function () {
             // Mi perfil académico: el docente elige las materias que puede impartir (sin aprobación)
             Route::get('perfil-academico', [PerfilAcademicoController::class, 'index'])->name('perfil.index');
             Route::put('perfil-academico', [PerfilAcademicoController::class, 'update'])->name('perfil.update');
+
+            // Mi disponibilidad: el docente registra o modifica sus días y horas disponibles (se bloquea si ya tiene clases en el periodo vigente)
+            Route::get('disponibilidad', [DisponibilidadController::class, 'edit'])->name('disponibilidad.edit');
+            Route::put('disponibilidad', [DisponibilidadController::class, 'update'])->name('disponibilidad.update');
 
             // Módulo 9: carga y edición de calificaciones por bloque (HU-11)
             // Criterios de evaluación por materia y bloque (Plan 09): se definen antes de calificar

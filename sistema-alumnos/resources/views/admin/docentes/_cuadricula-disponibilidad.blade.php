@@ -10,8 +10,8 @@
 
 {{-- Atajos: marcar de lunes a viernes con un solo clic, o quitar todas las marcas --}}
 <div class="botones-fila">
-    <button type="button" class="btn btn-borde" @click="todosLosDias()">Lunes a viernes</button>
-    <button type="button" class="btn btn-borde" @click="limpiar()">Limpiar</button>
+    <button type="button" class="btn btn-borde" @click="todosLosDias()" :disabled="!habilitado()">Lunes a viernes</button>
+    <button type="button" class="btn btn-borde" @click="limpiar()" :disabled="!habilitado()">Limpiar</button>
 </div>
 
 {{-- Tabla de la semana: una fila por día, con su casilla y las horas "Desde" y "Hasta" --}}

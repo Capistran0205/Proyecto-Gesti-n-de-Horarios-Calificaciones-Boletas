@@ -29,6 +29,7 @@
         2 => [
             ['Mi horario', 'Consultar tus clases de la semana: materia, grupo y aula.', route('docente.horario.index')],
             ['Mi perfil académico', 'Elegir las materias que puedes impartir. Son las que el administrador puede asignarte en los horarios.', route('docente.perfil.index')],
+            ['Mi disponibilidad', 'Registrar o modificar los días y las horas en que puedes dar clase.', route('docente.disponibilidad.edit')],
             ['Calificaciones', 'Capturar y editar las calificaciones de tus grupos por bloque.', route('docente.calificaciones.index')],
         ],
         3 => [

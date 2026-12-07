@@ -8,7 +8,7 @@
 
 ## Reglas de negocio
 - Datos: número de empleado (lo asigna la escuela; va en `usuario.usuario`), nombre, apellidos, correo (obligatorio), CURP, RFC, área disciplinar (obligatoria), horas de plaza (2–40; 40 = tiempo completo), estudios (uno o varios: descripción + grado 1–5), materias que puede impartir y disponibilidad.
-- **Disponibilidad:** la captura el administrador con base en el formato externo, dentro del turno 15:00–21:20. Se guarda en `docente.disponibilidad` (JSONB). **Formato aprobado:**
+- **Disponibilidad:** la captura el administrador con base en el formato externo, dentro del turno 15:00–21:20, y **también la puede registrar o modificar el propio docente** en "Mi disponibilidad" (`docente/disponibilidad`, sin aprobación): misma tabla, mismas reglas y el mismo formato. **Se bloquea** (la ve en solo lectura y debe pedir el cambio al administrador) si el docente tiene clases en el horario del **periodo vigente**; igual que al administrador. Se guarda en `docente.disponibilidad` (JSONB). **Formato aprobado:**
   ```json
   { "1": [1,2,3,4], "2": [1,2,3,4,5,6,7], "3": [], "4": [5,6,7], "5": [1,2] }
   ```
@@ -39,6 +39,7 @@
 - `Admin\DocenteController`: `index`, `create`, `store`, `show`, `edit`, `update`, `baja`.
 - `store` / `update` en **una transacción**: usuario → docente → estudios (en update: borrar y volver a insertar los estudios es aceptable a este nivel). En `store`, las materias (opcionales) se agregan con `Docente::guardarMaterias` en la misma transacción; `update` **no** toca las materias (se gestionan en su pantalla).
 - `Admin\DisponibilidadDocenteController` (`edit`, `update`): guarda la matriz día × bloque.
+- `Docente\DisponibilidadController` (`edit`, `update`, rol 2, ruta `docente/disponibilidad`): "Mi disponibilidad". El id sale de la sesión; reutiliza `UpdateDisponibilidadRequest` (trait `ValidaDisponibilidad`) y la vista del administrador (`admin/docentes/_cuadricula-disponibilidad` y `_scripts`, con `habilitado()` para el solo lectura). Con clases en el periodo vigente `update` no guarda y avisa.
 - `Docente\PerfilAcademicoController` (`index`, `update`, rol 2) y `Admin\MateriaDocenteController` (`edit`, `update`, rol 1): misma pantalla y misma regla, apoyadas en `App\Services\MateriasDelDocente` (catálogo y guardado) y en `GuardaMateriasDocenteRequest` (`agregar[]` y `quitar[]`: la pantalla manda solo los cambios). Bloqueo → `session('error_bloqueo')`; la pantalla vuelve con los cambios pendientes (`withInput`).
 - Form Requests:
   - `StoreDocenteRequest` / `UpdateDocenteRequest`: CURP/RFC con las regex del esquema, `horas_plaza` 2–40, `id_area_disciplinar` `exists`, `estudios` array con `estudios.*.descripcion` y `estudios.*.grado_estudio` 1–5; solo `StoreDocenteRequest` acepta `materias` (opcional, array de ids existentes y activos).
@@ -53,6 +54,7 @@ Pide mockups de: listado, registro, consulta, modificación, captura de disponib
 ## Criterios de aceptación
 - Alta, consulta, edición y baja de docentes con sus estudios y materias.
 - La disponibilidad se guarda y se vuelve a mostrar marcada correctamente.
+- El docente registra y modifica su propia disponibilidad en "Mi disponibilidad", y no puede hacerlo mientras tenga clases en el periodo vigente.
 - Dar de baja a un docente con horario vigente muestra advertencia antes de confirmar.
 
 ## Decisiones tomadas

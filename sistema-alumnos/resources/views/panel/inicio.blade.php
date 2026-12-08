@@ -16,7 +16,6 @@
             ['Aulas', 'Registrar y modificar las aulas, incluidas las especiales (laboratorios, talleres, cómputo). No se dan de baja.', route('superusuario.aulas.index')],
             ['Periodos escolares', 'Registrar y modificar los periodos escolares (semestres). No se dan de baja.', route('superusuario.periodos.index')],
             ['Cupo de ofertas CA/FL', 'Consultar el cupo de cada oferta de currículum ampliado y formación laboral y ampliarlo cuando haga falta.', route('superusuario.ofertas.index')],
-            ['Restablecer contraseñas', 'Restablecer la contraseña de los demás usuarios del sistema.', null],
         ],
         1 => [
             ['Gestión de Docentes', 'Registrar, consultar, modificar y dar de baja docentes.', route('admin.docentes.index')],

@@ -7,7 +7,7 @@
     <div class="pagina" x-data="{ modal: null, nombre: '', clave: '', accion: '' }" @keydown.escape.window="modal = null">
         <div class="pagina-encabezado">
             <div>
-                <p class="migas">Panel Administrador › Materias</p>
+                <p class="migas"> <a href="{{ route('panel.administrador') }}">Panel Administrador </a>› Materias</p>
                 <h1>Materias</h1>
             </div>
             <div class="encabezado-acciones">
@@ -75,7 +75,9 @@
                             <td class="sin-salto">{{ $materia->clave }}</td>
                             <td>{{ $materia->nombre }}</td>
                             <td class="sin-salto">{{ $materia->semestre }}</td>
-                            <td class="sin-salto"><span class="insignia tipo-{{ $materia->tipo_clase }}">{{ $materia->tipo_texto }}</span></td>
+                            <td class="sin-salto"><span
+                                    class="insignia tipo-{{ $materia->tipo_clase }}">{{ $materia->tipo_texto }}</span>
+                            </td>
                             <td>{{ $materia->especialidad->descripcion ?? '—' }}</td>
                             <td class="sin-salto">{{ $materia->horas_semana }}</td>
                             <td class="sin-salto">

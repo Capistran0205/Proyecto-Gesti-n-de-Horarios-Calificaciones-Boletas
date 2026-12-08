@@ -4,81 +4,85 @@
 @section('titulo-errores', 'No se pudo completar la operación')
 
 @section('contenido')
-<div class="pagina">
-    <div class="pagina-encabezado">
-        <div>
-            <p class="migas">Panel SuperUsuario › Grupos</p>
-            <h1>Capacidad de grupos</h1>
+    <div class="pagina">
+        <div class="pagina-encabezado">
+            <div>
+                <p class="migas"><a href="{{ route('panel.superusuario') }}"> Panel SuperUsuario </a> › Grupos</p>
+                <h1>Capacidad de grupos</h1>
+            </div>
+            <div class="encabezado-acciones">
+                <x-boton-regresar />
+            </div>
         </div>
-        <div class="encabezado-acciones">
-            <x-boton-regresar />
-        </div>
-    </div>
 
-    {{-- Los filtros se aplican solos al elegir un valor --}}
-    <form method="GET" action="{{ route('superusuario.grupos.index') }}" class="filtros" x-data>
-        <div class="grupo crece">
-            <label class="etiqueta" for="periodo">Periodo</label>
-            <select class="entrada" id="periodo" name="periodo" @change="$el.form.requestSubmit()">
-                @foreach ($periodos as $periodo)
-                    <option value="{{ $periodo->id }}" @selected((int) $idPeriodo === (int) $periodo->id)>{{ $periodo->nombre }}{{ $periodoVigente?->id === $periodo->id ? ' (vigente)' : '' }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div class="grupo medio">
-            <label class="etiqueta" for="semestre">Semestre</label>
-            <select class="entrada" id="semestre" name="semestre" @change="$el.form.requestSubmit()">
-                <option value="todos" @selected($semestre === 'todos')>Todos</option>
-                @for ($numero = \App\Models\Alumno::SEMESTRE_MINIMO; $numero <= \App\Models\Alumno::SEMESTRE_MAXIMO; $numero++)
-                    <option value="{{ $numero }}" @selected($semestre === (string) $numero)>{{ $numero }}</option>
-                @endfor
-            </select>
-        </div>
-        <a href="{{ route('superusuario.grupos.index') }}" class="btn btn-borde">Limpiar</a>
-    </form>
+        {{-- Los filtros se aplican solos al elegir un valor --}}
+        <form method="GET" action="{{ route('superusuario.grupos.index') }}" class="filtros" x-data>
+            <div class="grupo crece">
+                <label class="etiqueta" for="periodo">Periodo</label>
+                <select class="entrada" id="periodo" name="periodo" @change="$el.form.requestSubmit()">
+                    @foreach ($periodos as $periodo)
+                        <option value="{{ $periodo->id }}" @selected((int) $idPeriodo === (int) $periodo->id)>
+                            {{ $periodo->nombre }}{{ $periodoVigente?->id === $periodo->id ? ' (vigente)' : '' }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="grupo medio">
+                <label class="etiqueta" for="semestre">Semestre</label>
+                <select class="entrada" id="semestre" name="semestre" @change="$el.form.requestSubmit()">
+                    <option value="todos" @selected($semestre === 'todos')>Todos</option>
+                    @for ($numero = \App\Models\Alumno::SEMESTRE_MINIMO; $numero <= \App\Models\Alumno::SEMESTRE_MAXIMO; $numero++)
+                        <option value="{{ $numero }}" @selected($semestre === (string) $numero)>{{ $numero }}</option>
+                    @endfor
+                </select>
+            </div>
+            <a href="{{ route('superusuario.grupos.index') }}" class="btn btn-borde">Limpiar</a>
+        </form>
 
-    <div class="tabla-contenedor">
-        <table class="tabla">
-            <thead>
-                <tr>
-                    <th>Grupo</th>
-                    <th>Semestre</th>
-                    <th>Especialidad</th>
-                    <th>Alumnos</th>
-                    <th>Lugares libres</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($grupos as $grupo)
+        <div class="tabla-contenedor">
+            <table class="tabla">
+                <thead>
                     <tr>
-                        <td class="sin-salto"><strong>{{ $grupo->nombre_grupo }}</strong></td>
-                        <td>{{ $grupo->semestre }}</td>
-                        <td>{{ $grupo->especialidad->descripcion ?? '—' }}</td>
-                        <td class="sin-salto">{{ $grupo->alumnos_count }} / {{ $grupo->capacidad_max }}</td>
-                        <td>
-                            @if ($grupo->estaLleno())
-                                <span class="insignia lleno">Lleno</span>
-                            @else
-                                {{ $grupo->lugaresDisponibles() }}
-                            @endif
-                        </td>
-                        <td>
-                            <div class="acciones">
-                                <a href="{{ route('superusuario.grupos.capacidad.edit', $grupo) }}" class="btn btn-mini editar">Cambiar capacidad</a>
-                            </div>
-                        </td>
+                        <th>Grupo</th>
+                        <th>Semestre</th>
+                        <th>Especialidad</th>
+                        <th>Alumnos</th>
+                        <th>Lugares libres</th>
+                        <th>Acciones</th>
                     </tr>
-                @empty
-                    <tr><td colspan="6" class="vacio">No se encontraron grupos en este periodo.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody>
+                    @forelse ($grupos as $grupo)
+                        <tr>
+                            <td class="sin-salto"><strong>{{ $grupo->nombre_grupo }}</strong></td>
+                            <td>{{ $grupo->semestre }}</td>
+                            <td>{{ $grupo->especialidad->descripcion ?? '—' }}</td>
+                            <td class="sin-salto">{{ $grupo->alumnos_count }} / {{ $grupo->capacidad_max }}</td>
+                            <td>
+                                @if ($grupo->estaLleno())
+                                    <span class="insignia lleno">Lleno</span>
+                                @else
+                                    {{ $grupo->lugaresDisponibles() }}
+                                @endif
+                            </td>
+                            <td>
+                                <div class="acciones">
+                                    <a href="{{ route('superusuario.grupos.capacidad.edit', $grupo) }}"
+                                        class="btn btn-mini editar">Cambiar capacidad</a>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="vacio">No se encontraron grupos en este periodo.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
 
-    <div class="pie-tabla">
-        <span>Mostrando {{ $grupos->count() }} de {{ $grupos->total() }} grupos</span>
-        <x-paginacion :paginador="$grupos" />
+        <div class="pie-tabla">
+            <span>Mostrando {{ $grupos->count() }} de {{ $grupos->total() }} grupos</span>
+            <x-paginacion :paginador="$grupos" />
+        </div>
     </div>
-</div>
 @endsection

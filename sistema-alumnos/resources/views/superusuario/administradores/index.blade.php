@@ -8,7 +8,7 @@
     <div class="pagina" x-data="{ modal: null, nombre: '', numero: '', accion: '' }" @keydown.escape.window="modal = null">
         <div class="pagina-encabezado">
             <div>
-                <p class="migas">Panel SuperUsuario › Administración</p>
+                <p class="migas"><a href="{{ route('panel.superusuario') }}"> Panel SuperUsuario </a> › Administración</p>
                 <h1>Administradores</h1>
             </div>
             <div class="encabezado-acciones">
